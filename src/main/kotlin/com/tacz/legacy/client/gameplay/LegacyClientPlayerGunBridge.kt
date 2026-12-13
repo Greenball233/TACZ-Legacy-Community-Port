@@ -163,6 +163,7 @@ internal object LegacyClientPlayerGunBridge {
             if (before != operator.getSynReloadState().stateType) {
                 TACZNetworkHandler.sendToServer(ClientMessagePlayerReload())
                 LegacyClientGunAnimationDriver.triggerIfInitialized(stack, GunAnimationConstant.INPUT_RELOAD)
+                PlayerAnimatorCompat.onReload(player)
                 val display = LegacyClientGunAnimationDriver.resolveDisplayInstance(stack)
                 val noAmmo = iGun.getCurrentAmmoCount(stack) <= 0
                 TACZClientGunSoundCoordinator.playReloadSound(player, display, noAmmo)
@@ -402,6 +403,7 @@ internal object LegacyClientPlayerGunBridge {
         if (before != operator.getSynReloadState().stateType) {
             TACZNetworkHandler.sendToServer(ClientMessagePlayerReload())
             LegacyClientGunAnimationDriver.triggerIfInitialized(stack, GunAnimationConstant.INPUT_RELOAD)
+            PlayerAnimatorCompat.onReload(player)
         }
     }
 

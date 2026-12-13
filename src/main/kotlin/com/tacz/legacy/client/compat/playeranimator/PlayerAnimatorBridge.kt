@@ -4,6 +4,7 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.tacz.legacy.TACZLegacy
 import com.tacz.legacy.api.entity.IGunOperator
+import com.tacz.legacy.api.event.GunReloadEvent
 import com.tacz.legacy.api.event.GunShootEvent
 import com.tacz.legacy.api.item.IGun
 import com.tacz.legacy.client.compat.playeranimator.animation.RotationAdjustmentModifier
@@ -14,6 +15,7 @@ import com.tacz.legacy.common.resource.TACZRuntimeSnapshot
 import dev.kosmx.playerAnim.api.layered.KeyframeAnimationPlayer
 import dev.kosmx.playerAnim.api.layered.ModifierLayer
 import dev.kosmx.playerAnim.api.layered.modifier.AbstractFadeModifier
+import dev.kosmx.playerAnim.api.layered.modifier.SpeedModifier
 import dev.kosmx.playerAnim.core.data.KeyframeAnimation
 import dev.kosmx.playerAnim.core.data.gson.GeckoLibSerializer
 import dev.kosmx.playerAnim.core.util.Ease
@@ -71,11 +73,12 @@ internal class PlayerAnimatorBridge {
         val loopUpper: ModifierLayer<KeyframeAnimationPlayer>,
         val onceUpper: ModifierLayer<KeyframeAnimationPlayer>,
         val rotation: ModifierLayer<KeyframeAnimationPlayer>,
+        /** once 层减速倍率：只对换弹手势放慢，开火/近战复位 1。 */
+        val onceSpeed: SpeedModifier,
     ) {
         var lowerClip: String? = null
         var loopUpperClip: String? = null
         var onceClip: String? = null
-        var wasReloading: Boolean = false
         var hadAnimation: Boolean = false
         /** FPV 遥控器姿势期间为 true：枪动画让路，不抢上层。 */
         var fpvActive: Boolean = false
@@ -195,7 +198,12 @@ internal class PlayerAnimatorBridge {
             try {
                 val parsed = GeckoLibSerializer.serialize(single)
                 if (parsed.isNotEmpty()) {
-                    result[clipName] = parsed[0]
+                    val anim = parsed[0]
+                    TACZLegacy.logger.info(
+                        marker, "PA clip loaded: {}.{} beginTick={} endTick={} stopTick={} infinite={}",
+                        animationId, clipName, anim.beginTick, anim.endTick, anim.stopTick, anim.isInfinite,
+                    )
+                    result[clipName] = anim
                 }
             } catch (throwable: Throwable) {
                 TACZLegacy.logger.warn(marker, "Skip clip {}.{}: {}", animationId, clipName, throwable.toString())
@@ -265,20 +273,12 @@ internal class PlayerAnimatorBridge {
                 fadeOut(layer)
                 layer.hadAnimation = false
             }
-            layer.wasReloading = false
             return
         }
         layer.hadAnimation = true
 
         val operator = player as? IGunOperator
         val aiming = isAiming(operator)
-        val reloading = operator?.getSynReloadState()?.isReloading() == true
-
-        // 换弹用同步状态的上升沿触发（远程玩家也吃得到）
-        if (reloading && !layer.wasReloading) {
-            triggerOnce(layer, clips, CLIP_RELOAD_UPPER)
-        }
-        layer.wasReloading = reloading
 
         layer.lowerClip = switchLoop(
             layer.lower, clips, resolveLowerClipName(player, clips), layer.lowerClip, fadeIn(FADE_LOOP),
@@ -287,12 +287,8 @@ internal class PlayerAnimatorBridge {
             layer.loopUpper, clips, resolveLoopUpperClipName(player, aiming, clips), layer.loopUpperClip, fadeIn(FADE_LOOP),
         )
 
-        // once 层播完就收掉，避免它把 loop 层的姿势永久压住
-        val once = layer.onceUpper.getAnimation()
-        if (layer.onceClip != null && (once == null || !once.isActive)) {
-            layer.onceUpper.replaceAnimationWithFade(fadeIn(FADE_OUT), null)
-            layer.onceClip = null
-        }
+        // once 层（开火/换弹/近战）由事件或输入流程单次触发，播完留在层里自然结束，
+        // 不在这里每 tick 主动收掉——对齐 Next AnimationManager，避免误砍末帧/过渡中的手势。
     }
 
     // ------------------------------------------------------------------ 事件驱动
@@ -392,10 +388,46 @@ internal class PlayerAnimatorBridge {
         triggerOnce(layer, clips, clipName)
     }
 
+    /** 本地玩家换弹直调入口（输入流程换弹成功后调用）。 */
+    fun onReload(player: EntityPlayer?) {
+        val clientPlayer = player as? AbstractClientPlayer ?: return
+        if (isLocalPlayer(clientPlayer) && isFirstPerson()) return
+        val layer = layerFor(clientPlayer) ?: return
+        val clips = resolveClips(clientPlayer.heldItemMainhand) ?: return
+        triggerReloadOnce(clientPlayer, layer, clips)
+    }
+
+    /**
+     * 事件驱动换弹入口：远程玩家由 S2C 广播上来的 [GunReloadEvent] 触发；
+     * 本地预测路径也会 post，第一人称本地玩家在此跳过。
+     */
+    fun onGunReload(event: GunReloadEvent) {
+        if (event.logicalSide != Side.CLIENT) return
+        val player = event.entity as? AbstractClientPlayer ?: return
+        if (isLocalPlayer(player) && isFirstPerson()) return
+        val layer = layerFor(player) ?: return
+        val clips = resolveClips(player.heldItemMainhand) ?: resolveClipsByGunId(gunIdOf(event.gunItemStack)) ?: return
+        triggerReloadOnce(player, layer, clips)
+    }
+
+    private fun gunIdOf(stack: ItemStack): ResourceLocation? {
+        val iGun = stack.item as? IGun ?: return null
+        return iGun.getGunId(stack)
+    }
+
+    private fun triggerReloadOnce(player: AbstractClientPlayer, layer: LayerState, clips: Map<String, KeyframeAnimation>) {
+        val operator = player as? IGunOperator
+        val lie = operator?.getSynIsCrawling() == true
+        val clipName = if (lie && clips.containsKey(CLIP_LIE_RELOAD)) CLIP_LIE_RELOAD else CLIP_RELOAD_UPPER
+        triggerOnce(layer, clips, clipName)
+    }
+
     private fun isLocalPlayer(player: AbstractClientPlayer): Boolean {
         val mc = Minecraft.getMinecraft()
         return mc.player != null && mc.player === player
     }
+
+    private fun isFirstPerson(): Boolean = Minecraft.getMinecraft().gameSettings.thirdPersonView == 0
 
     /** 近战：上游是随机取三段之一，这里照抄。 */
     fun onMelee(player: EntityPlayer?) {
@@ -440,16 +472,20 @@ internal class PlayerAnimatorBridge {
 
     private fun createState(player: AbstractClientPlayer): LayerState {
         layers[player.uniqueID]?.let { return it }
+        val onceSpeed = SpeedModifier(1f)
         val state = LayerState(
             ModifierLayer(),
             ModifierLayer(),
             ModifierLayer(),
             ModifierLayer(null, RotationAdjustmentModifier.get(player)),
+            onceSpeed,
         )
         // 左手玩家需要镜像，库不会自动挂
         state.lower.addModifierLast(LeftHandedHelperModifier(player))
         state.loopUpper.addModifierLast(LeftHandedHelperModifier(player))
         state.onceUpper.addModifierLast(LeftHandedHelperModifier(player))
+        // 减速倍率层放 modifiers[0]：layer 只驱动首个 modifier，不依赖镜像层是否透传 tick。
+        state.onceUpper.addModifierBefore(onceSpeed)
         layers[player.uniqueID] = state
         return state
     }
@@ -606,13 +642,31 @@ internal class PlayerAnimatorBridge {
         return clipName
     }
 
-    /** 一次性层：直接顶到最上层播一次，播完由 tick 收掉。 */
+    /** 一次性层：顶到最上层播一次；正在播的 once 不替换（对齐 Next playOnceAnimation 守卫）。 */
     private fun triggerOnce(
         layer: LayerState,
         clips: Map<String, KeyframeAnimation>,
         clipName: String,
     ) {
         val clip = clips[clipName] ?: return
+        val current = layer.onceUpper.getAnimation()
+        if (current != null && current.isActive) {
+            TACZLegacy.logger.info(
+                marker, "PA once guarded: already active {}, skip {}", layer.onceClip, clipName,
+            )
+            return
+        }
+        // 只给换弹手势放慢拉长，对齐第一人称枪模型时长；开火/近战倍率复位 1，不被上一次残留拖慢。
+        val speed = when (clipName) {
+            CLIP_RELOAD_UPPER -> RELOAD_SPEED_UPPER
+            CLIP_LIE_RELOAD -> RELOAD_SPEED_LIE
+            else -> 1f
+        }
+        layer.onceSpeed.speed = speed
+        TACZLegacy.logger.info(
+            marker, "PA once trigger: {} beginTick={} endTick={} stopTick={} infinite={} speed={}",
+            clipName, clip.beginTick, clip.endTick, clip.stopTick, clip.isInfinite, speed,
+        )
         layer.onceUpper.replaceAnimationWithFade(fadeIn(FADE_ONCE), KeyframeAnimationPlayer(clip))
         layer.onceClip = clipName
     }
@@ -662,6 +716,14 @@ internal class PlayerAnimatorBridge {
         private const val CLIP_AIM_UPPER = "aim_upper"
         private const val CLIP_CROUCH_WALK_UPPER = "crouch_walk_upper"
         private const val CLIP_RELOAD_UPPER = "reload_upper"
+        private const val CLIP_LIE_RELOAD = "lie_reload"
+
+        /**
+         * 换弹手势减速倍率（speed = 原时长 / 目标时长）。第三人称 clip 比第一人称枪模型短，
+         * 放慢后对齐第一人称：reload_upper 2.375s→3.25s（战术），lie_reload 2.8s→4.05s（空仓）。
+         */
+        private const val RELOAD_SPEED_UPPER = 0.731f
+        private const val RELOAD_SPEED_LIE = 0.691f
         private const val CLIP_NORMAL_FIRE_UPPER = "normal_fire_upper"
         private const val CLIP_AIM_FIRE_UPPER = "aim_fire_upper"
         private const val CLIP_LIE_NORMAL_FIRE = "lie_normal_fire"

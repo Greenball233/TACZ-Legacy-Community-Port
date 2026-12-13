@@ -1,5 +1,6 @@
 package com.tacz.legacy.client.compat.playeranimator
 
+import com.tacz.legacy.api.event.GunReloadEvent
 import com.tacz.legacy.api.event.GunShootEvent
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent
 import net.minecraftforge.fml.common.gameevent.TickEvent
@@ -25,5 +26,11 @@ internal object PlayerAnimatorClientHooks {
     @SubscribeEvent
     fun onGunShoot(event: GunShootEvent) {
         PlayerAnimatorCompat.onGunShoot(event)
+    }
+
+    @JvmStatic
+    @SubscribeEvent
+    fun onGunReload(event: GunReloadEvent) {
+        PlayerAnimatorCompat.onGunReload(event)
     }
 }

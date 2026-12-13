@@ -1,6 +1,7 @@
 package com.tacz.legacy.client.compat.playeranimator
 
 import com.tacz.legacy.common.resource.TACZRuntimeSnapshot
+import com.tacz.legacy.api.event.GunReloadEvent
 import com.tacz.legacy.api.event.GunShootEvent
 import net.minecraft.client.Minecraft
 import net.minecraft.client.entity.AbstractClientPlayer
@@ -95,6 +96,17 @@ internal object PlayerAnimatorCompat {
     @JvmStatic
     fun onGunShoot(event: GunShootEvent) {
         bridge()?.onGunShoot(event)
+    }
+
+    /** 换弹事件入口（远程玩家 S2C 广播 + 本地预测回放）。 */
+    @JvmStatic
+    fun onGunReload(event: GunReloadEvent) {
+        bridge()?.onGunReload(event)
+    }
+
+    /** 本地玩家换弹成功后直调（第三人称手势）。 */
+    fun onReload(player: EntityPlayer?) {
+        bridge()?.onReload(player)
     }
 
     /** 近战挥砍时调用。 */
