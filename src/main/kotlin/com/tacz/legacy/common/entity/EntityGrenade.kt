@@ -119,19 +119,14 @@ internal class EntityGrenade : EntityThrowable, IEntityAdditionalSpawnData {
             return
         }
 
-        val bb = entityBoundingBox
-        var hitV = false
-        var hitX = false
-        var hitZ = false
+        // 竖直碰撞：向下找支撑面顶面并把盒体底面钳到顶面，向上找天花板底面并钳到顶面；
+        // 只反转/清零速度而不钳位置，盒体会整步穿入方块，形成下陷-弹起循环。
+        val supportTop = if (motionY <= 0.0) supportTopY() else null
+        val ceilingBottom = if (motionY > 0.0) ceilingBottomY() else null
 
-        // 竖直碰撞：脚下支撑探测在 motionY 之外再向下探固定余量，贴地低速（motionY≈0）
-        // 也能踩到地面；头顶碰撞只在上向运动时按 motionY 偏移探上方。
-        // 不依赖 move 推挤标志——原版 calculateOffset 对已嵌入盒体推不出来。
-        val supportBelow = collidesBox(bb.offset(0.0, motionY - GROUND_PROBE_PAD, 0.0))
-        val hitCeiling = motionY > 0.0 && collidesBox(bb.offset(0.0, motionY, 0.0))
-        hitV = supportBelow || hitCeiling
-
-        if (supportBelow) {
+        if (supportTop != null) {
+            posY = supportTop
+            setPosition(posX, posY, posZ)
             if (motionY < -REST_THRESHOLD) {
                 motionY = -motionY * RESTITUTION                     // 向下砸地：向上反弹
                 grounded = false                                     // 弹起帧不贴地刹车，保留反弹高度
@@ -142,16 +137,20 @@ internal class EntityGrenade : EntityThrowable, IEntityAdditionalSpawnData {
         } else {
             grounded = false
         }
-        if (hitCeiling) {
-            motionY = -motionY * RESTITUTION                           // 撞顶：向下反弹
+
+        if (ceilingBottom != null) {
+            posY = ceilingBottom - this.height
+            setPosition(posX, posY, posZ)
+            motionY = -motionY * RESTITUTION                         // 撞顶：向下反弹
         }
 
         // 水平分轴碰撞：撞哪轴翻哪轴，带墙面摩擦衰减。
-        hitX = collidesBox(bb.offset(motionX, 0.0, 0.0))
+        val bb = entityBoundingBox
+        val hitX = collidesBox(bb.offset(motionX, 0.0, 0.0))
         if (hitX) {
             motionX = -motionX * RESTITUTION * BOUNCE_FRICTION
         }
-        hitZ = collidesBox(bb.offset(0.0, 0.0, motionZ))
+        val hitZ = collidesBox(bb.offset(0.0, 0.0, motionZ))
         if (hitZ) {
             motionZ = -motionZ * RESTITUTION * BOUNCE_FRICTION
         }
@@ -188,7 +187,7 @@ internal class EntityGrenade : EntityThrowable, IEntityAdditionalSpawnData {
 
         if (DEBUG_PHYSICS) {
             TACZLegacy.logger.info(
-                "[GrenadeDebug] t={} m=({},{}) pY={} bb=({}~{}) hit=V{} X{} Z{} grounded={} resting={}",
+                "[GrenadeDebug] t={} m=({},{}) pY={} bb=({}~{}) hit=X{} Z{} grounded={} resting={}",
                 lifeTicks,
                 String.format("%.3f", motionX),
                 String.format("%.3f", motionY),
@@ -196,7 +195,7 @@ internal class EntityGrenade : EntityThrowable, IEntityAdditionalSpawnData {
                 String.format("%.3f", posY),
                 String.format("%.3f", entityBoundingBox.minY),
                 String.format("%.3f", entityBoundingBox.maxY),
-                hitV, hitX, hitZ, grounded, resting,
+                hitX, hitZ, grounded, resting,
             )
         }
 
@@ -207,7 +206,23 @@ internal class EntityGrenade : EntityThrowable, IEntityAdditionalSpawnData {
     private fun collidesBox(bb: AxisAlignedBB): Boolean =
         world.getCollisionBoxes(null, bb).isNotEmpty()
 
-    /** 陷入碰撞方块时脱困：先水平推离；推不动先向下钳制回支撑面，最后才向上托举兜底；脱困后清零速度防压回。 */
+    /** 向下探测支撑面：返回命中方块中最高的顶面 Y；无命中返回 null。 */
+    private fun supportTopY(): Double? {
+        val probe = entityBoundingBox.offset(0.0, motionY - GROUND_PROBE_PAD, 0.0)
+        val hits = world.getCollisionBoxes(null, probe)
+        if (hits.isEmpty()) return null
+        return hits.maxByOrNull { it.maxY }?.maxY
+    }
+
+    /** 向上探测天花板：返回命中方块中最低的底面 Y；无命中返回 null。 */
+    private fun ceilingBottomY(): Double? {
+        val probe = entityBoundingBox.offset(0.0, motionY, 0.0)
+        val hits = world.getCollisionBoxes(null, probe)
+        if (hits.isEmpty()) return null
+        return hits.minByOrNull { it.minY }?.minY
+    }
+
+    /** 陷入碰撞方块时脱困：先水平推离，推不动向上托举；脱困后清零速度防压回。 */
     private fun freeFromSolid() {
         if (!collidesBox(entityBoundingBox)) return
 
@@ -225,19 +240,7 @@ internal class EntityGrenade : EntityThrowable, IEntityAdditionalSpawnData {
             }
         }
 
-        // 水平堵死：贴地嵌入优先向下钳制回支撑面（不该被托上天），逐格最多 2 格。
-        var drop = 0
-        while (collidesBox(entityBoundingBox) && drop < 2) {
-            posY -= 1.0
-            setPosition(posX, posY, posZ)
-            drop++
-        }
-        if (!collidesBox(entityBoundingBox)) {
-            clearMotion()
-            return
-        }
-
-        // 向下也走不通（横卡墙缝 / 夹层），最后才向上托举兜底，最多 4 格。
+        // 水平推不动（横卡墙缝 / 夹层），向上托举最多 4 格。
         var guard = 0
         while (collidesBox(entityBoundingBox) && guard < 4) {
             posY += 1.0
@@ -261,6 +264,13 @@ internal class EntityGrenade : EntityThrowable, IEntityAdditionalSpawnData {
 
     private fun explode() {
         if (world.isRemote) return
+        // 兜底：若仍嵌在方块内，先向上托到空气面再爆，避免炸在方块内部。
+        var guard = 0
+        while (collidesBox(entityBoundingBox) && guard < 4) {
+            posY += 1.0
+            setPosition(posX, posY, posZ)
+            guard++
+        }
         val owner = thrower ?: (world.getEntityByID(throwerId) as? EntityLivingBase)
         LegacyProjectileExplosionHelper.createExplosion(
             owner = owner,
@@ -312,13 +322,13 @@ internal class EntityGrenade : EntityThrowable, IEntityAdditionalSpawnData {
             System.getProperty("tacz.grenade.debug", "false").toBoolean()
 
         /** 抛射初速（格/tick）。 */
-        const val THROW_SPEED = 1.2
+        const val THROW_SPEED = 0.95
         /** 出手额外上抛分量。 */
         const val UPWARD_BOOST = 0.12
         /** 重力加速度（格/tick²，介于原版抛射物 0.03 与 Bedrock 官方 0.05 之间，雷更有分量）。 */
         const val GRAVITY = 0.035f
-        /** 空气摩擦系数/tick（0.99 保留）。 */
-        const val AIR_FRICTION = 0.01
+        /** 空气摩擦系数/tick。 */
+        const val AIR_FRICTION = 0.02
         /** 碰撞反弹系数（restitution，0 不弹，1 弹回原高）。 */
         const val RESTITUTION = 0.42
         /** 命中后水平速度保留比例。 */
