@@ -14,7 +14,8 @@
       "item": "minecraft:quartz_stairs"
     },
     "C": {
-      "item": "minecraft:chiseled_quartz_block"
+      "item": "minecraft:quartz_block",
+      "data": 1
     }
   },
   "result": {

@@ -1,8 +1,12 @@
 {
   "variants": {
-    "facing=north": { "model": "tacz:statue" },
-    "facing=south": { "model": "tacz:statue" },
-    "facing=west": { "model": "tacz:statue" },
-    "facing=east": { "model": "tacz:statue" }
+    "facing=north,half=lower": { "model": "tacz:statue" },
+    "facing=north,half=upper": { "model": "tacz:statue" },
+    "facing=south,half=lower": { "model": "tacz:statue" },
+    "facing=south,half=upper": { "model": "tacz:statue" },
+    "facing=west,half=lower": { "model": "tacz:statue" },
+    "facing=west,half=upper": { "model": "tacz:statue" },
+    "facing=east,half=lower": { "model": "tacz:statue" },
+    "facing=east,half=upper": { "model": "tacz:statue" }
   }
 }
