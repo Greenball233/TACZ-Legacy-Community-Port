@@ -193,10 +193,14 @@ internal object FirstPersonRenderGunEvent {
         val player = Minecraft.getMinecraft().player ?: return
         val renderedMainItem = KeepingItemRenderer.getRenderer()?.currentItem ?: player.heldItemMainhand
 
-        // [0.6.4-REV] 背包/容器界面打开时收枪：第一人称隐藏枪（QA：背包收枪，关背包自动恢复）。
-        // 只对容器类 GUI(GuiContainer，含背包)隐藏；装配件界面(GunRefitScreen=GuiScreen 非容器)保留枪，避免 0.6.3 开界面枪消失的副作用。
+        // [对齐 Next] 背包/容器界面：仍走 prepareFirstPersonRenderContext 推进状态机与平滑量，
+        // 避免动画时基（nanoTime）在 GUI 期间冻结、关闭背包后进度一次性补偿造成姿势跳变；
+        // 这里只隐藏枪模型，不渲染。
         val currentScreen = Minecraft.getMinecraft().currentScreen
         if (currentScreen is GuiContainer && renderedMainItem.item is IGun) {
+            val prepared = prepareFirstPersonRenderContext(event.partialTicks)
+            prepared?.model?.cleanAnimationTransform()
+            preparedRenderContext = null
             event.isCanceled = true
             return
         }
