@@ -33,4 +33,8 @@ public class AttachmentPropertyEvent(
     public val ammoSpeed: MutableList<Modifier>,
     /** effective_range 属性的 modifier 列表（可变）。 */
     public val effectiveRange: MutableList<Modifier>,
+    /** bullet_gravity 属性的 modifier 列表（可变）。 */
+    public val bulletGravity: MutableList<Modifier>,
+    /** bullet_friction 属性的 modifier 列表（可变）。 */
+    public val bulletFriction: MutableList<Modifier>,
 ) : Event()

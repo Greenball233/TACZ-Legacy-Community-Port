@@ -130,12 +130,14 @@ internal class TACZGunScriptAPI {
         // 生成子弹
         if (!shooter.world.isRemote) {
             val bulletData = data.bulletData
+            val fireMode = gun.getFireMode(itemStack)
             val gunId = gun.getGunId(itemStack)
             val snapshot = TACZGunPackRuntimeRegistry.getSnapshot()
             val gunDisplayId = TACZGunPackPresentation.resolveGunDisplayId(snapshot, gunId)
                 ?: DefaultAssets.DEFAULT_GUN_DISPLAY_ID
             val nearbySoundProfile = TACZGunSoundRouting.resolveNearbyFireSoundProfile(itemStack)
             val ammoId = data.ammoId ?: DefaultAssets.EMPTY_AMMO_ID
+            val attachmentModifiers = TACZGunPropertyResolver.collectAttachmentModifiers(itemStack, gun)
 
             if (nearbySoundProfile.soundDistance > 0) {
                 val soundKey = if (nearbySoundProfile.useSilenceSound) {
@@ -149,7 +151,16 @@ internal class TACZGunScriptAPI {
                 )
             }
 
-            val processedSpeed = bulletData.getProcessedSpeed()
+            // 弹速聚合对齐普通路径（LivingEntityShoot）：fire_mode.speed 先叠基础值，配件 ammo_speed 再 eval 覆盖。
+            val fireModeAdjust = data.fireModeAdjusts[fireMode]
+            val speedBase = (bulletData.getProcessedSpeed() + (fireModeAdjust?.ammoSpeed ?: 0f)).coerceAtLeast(0.1f)
+            val processedSpeed = if (attachmentModifiers.ammoSpeed.isNotEmpty()) {
+                TACZAttachmentModifierRegistry.evalNumeric(
+                    attachmentModifiers.ammoSpeed, speedBase.toDouble(),
+                ).toFloat().coerceAtLeast(0.1f)
+            } else {
+                speedBase
+            }
             val bulletAmount = TACZBulletSpreadResolver.resolveBulletAmount(itemStack, gun, data)
             val pitchVal = pitchSupplier?.get() ?: shooter.rotationPitch
             val yawVal = yawSupplier?.get() ?: shooter.rotationYaw
@@ -163,6 +174,8 @@ internal class TACZGunScriptAPI {
                     shooter.world, shooter, bulletData, gunId, gunDisplayId, ammoId, isTracer,
                 )
                 bullet.applyShotgunDamageSpread(bulletAmount)
+                // 配件子弹属性（穿甲/爆头/穿透/重力/阻力），对齐普通路径。
+                bullet.applyAttachmentModifiers(attachmentModifiers)
                 TACZBulletSpreadResolver.applySpread(
                     shooter = shooter,
                     dataHolder = dataHolder,

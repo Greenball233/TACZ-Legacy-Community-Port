@@ -99,6 +99,8 @@ internal object TACZGunPropertyResolver {
         val damage: MutableList<Modifier>,
         val ammoSpeed: MutableList<Modifier>,
         val effectiveRange: MutableList<Modifier>,
+        val bulletGravity: MutableList<Modifier>,
+        val bulletFriction: MutableList<Modifier>,
         // 兼容层 ③ C2-exp：explosion 在解析期已由 TACZExplosionModifierReader 转成 typed 值
         val explosion: List<TACZExplosionModifierValue>,
     )
@@ -116,6 +118,8 @@ internal object TACZGunPropertyResolver {
         val damage = ArrayList(collectNumericModifiers(snapshot, attachmentIds, "damage", exclusiveMap))
         val ammoSpeed = ArrayList(collectNumericModifiers(snapshot, attachmentIds, "ammo_speed", exclusiveMap))
         val effectiveRange = ArrayList(collectNumericModifiers(snapshot, attachmentIds, "effective_range", exclusiveMap))
+        val bulletGravity = ArrayList(collectNumericModifiers(snapshot, attachmentIds, "bullet_gravity", exclusiveMap))
+        val bulletFriction = ArrayList(collectNumericModifiers(snapshot, attachmentIds, "bullet_friction", exclusiveMap))
         val collected = AttachmentModifierLists(
             armorIgnore = armorIgnore,
             headShot = headShot,
@@ -124,6 +128,8 @@ internal object TACZGunPropertyResolver {
             damage = damage,
             ammoSpeed = ammoSpeed,
             effectiveRange = effectiveRange,
+            bulletGravity = bulletGravity,
+            bulletFriction = bulletFriction,
             // C10：独占数据同样整份替换，统一走 attachmentDataFor 的生效 data
             explosion = attachmentIds.mapNotNull { attachmentId ->
                 attachmentDataFor(snapshot, attachmentId, exclusiveMap)
@@ -141,6 +147,8 @@ internal object TACZGunPropertyResolver {
                 damage = damage,
                 ammoSpeed = ammoSpeed,
                 effectiveRange = effectiveRange,
+                bulletGravity = bulletGravity,
+                bulletFriction = bulletFriction,
             ),
         )
         return collected

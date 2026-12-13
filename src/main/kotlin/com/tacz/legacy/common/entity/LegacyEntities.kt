@@ -220,8 +220,9 @@ internal class EntityKineticBullet : EntityThrowable, IEntityAdditionalSpawnData
         this.shooterEntityId = shooter.entityId
         this.damage = bulletData.damage
         this.bulletSpeed = bulletData.speed
-        this.bulletGravity = bulletData.gravity
-        this.friction = bulletData.friction
+        // 对齐上游 Mth.clamp(..., 0, MAX)：负 gravity 会让 -gravity 向上推、负 friction 会让 (1-friction) > 1 加速。
+        this.bulletGravity = bulletData.gravity.coerceAtLeast(0f)
+        this.friction = bulletData.friction.coerceAtLeast(0f)
         this.pierce = bulletData.pierce
         this.lifespan = bulletData.getLifeTicks()
         this.knockback = bulletData.knockback
@@ -311,6 +312,14 @@ internal class EntityKineticBullet : EntityThrowable, IEntityAdditionalSpawnData
             // 上游 PierceModifier：eval 后 clamp(1, MAX)。0 或负数会被上游抬到 1，
             // 这里也必须抬到 1，否则 onUpdate 会在第一只目标后直接销毁子弹。
             pierce = Math.round(registry.evalNumeric(mods.pierce, pierce.toDouble())).toInt().coerceAtLeast(1)
+        }
+        if (mods.bulletGravity.isNotEmpty()) {
+            // 上游 BULLET_GRAVITY：eval 后 clamp(0, MAX)，负重力反向向上推。
+            bulletGravity = registry.evalNumeric(mods.bulletGravity, bulletGravity.toDouble()).toFloat().coerceAtLeast(0f)
+        }
+        if (mods.bulletFriction.isNotEmpty()) {
+            // 上游 BULLET_FRICTION：eval 后 clamp(0, MAX)，负阻力会放大水平速度。
+            friction = registry.evalNumeric(mods.bulletFriction, friction.toDouble()).toFloat().coerceAtLeast(0f)
         }
     }
 
@@ -525,7 +534,13 @@ internal class EntityKineticBullet : EntityThrowable, IEntityAdditionalSpawnData
             RayTraceResult.Type.BLOCK -> {
                 val hitPos = result.hitVec ?: Vec3d(posX, posY, posZ)
                 val state = world.getBlockState(result.blockPos)
-                TACZLegacy.logger.info("[TargetDebug] bullet BLOCK hit block={} side={} pos={}", state.block.registryName, result.sideHit, result.blockPos)
+                // 观测日志（#392 弹道下坠排查）：补枪 id / 原始弹速 / 重力 / 阻力 / 瞬时运动向量 / 俯仰，便于定位坠地枪的弹道参数。
+                TACZLegacy.logger.info(
+                    "[TargetDebug] bullet BLOCK hit block={} side={} pos={} gun={} speed={} gravity={} friction={} motion=({},{},{}) pitch={}",
+                    state.block.registryName, result.sideHit, result.blockPos,
+                    gunId, bulletSpeed, bulletGravity, friction,
+                    motionX, motionY, motionZ, rotationPitch,
+                )
                 // 命中方块响应与特效之前发布可取消事件；取消则本次命中不再产生后续方块处理。
                 if (MinecraftForge.EVENT_BUS.post(AmmoHitBlockEvent(world, result, state, this, gunId, ammoId, gunDisplayId))) return
                 val targetBlock = state.block as? LegacyTargetBlock
@@ -831,7 +846,8 @@ internal class EntityKineticBullet : EntityThrowable, IEntityAdditionalSpawnData
         motionX *= (1.0 - frictionFactor)
         motionY *= (1.0 - frictionFactor)
         motionZ *= (1.0 - frictionFactor)
-        motionY -= gravityValue * 0.05F
+        // 对齐上游：每 tick 直接减 gravity（不再乘 0.05 系数）。
+        motionY -= gravityValue
 
         // ---- 寿命检查 ----
         lifespan--

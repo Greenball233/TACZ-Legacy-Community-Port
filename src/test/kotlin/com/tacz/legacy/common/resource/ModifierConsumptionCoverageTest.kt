@@ -43,6 +43,8 @@ class ModifierConsumptionCoverageTest {
         "damage" to "EntityKineticBullet.applyAttachmentDamageModifier（逐距离段伤害）",
         "effective_range" to "EntityKineticBullet.applyAttachmentEffectiveRange（距离衰减第一段）",
         "ammo_speed" to "LivingEntityShoot.performSingleFire（弹速）",
+        "bullet_gravity" to "EntityKineticBullet.applyAttachmentModifiers（子弹重力）",
+        "bullet_friction" to "EntityKineticBullet.applyAttachmentModifiers（子弹空气阻力）",
         // 第二批：explosion 经 TACZExplosionAggregation 聚合写回子弹（typed，热路径不碰 Gson）；
         // rpm 经 GunDataAccessor.getShootIntervalMs 接入射速间隔（LivingEntityShoot/TACZGunScriptAPI/LegacyClientShootCoordinator 三处）。
         "explosion" to "EntityKineticBullet.applyAttachmentExplosion / TACZExplosionAggregation（爆炸聚合）",
@@ -83,10 +85,10 @@ class ModifierConsumptionCoverageTest {
 
     @Test
     fun `registry keeps the upstream modifier count`() {
-        // 上游 @SerializedName 路径对应的 17 个 modifier。
+        // 上游 @SerializedName 路径对应的 17 个，外加 bullet_gravity / bullet_friction 两个已接入配件属性。
         assertEquals(
             "注册的 modifier 数量变了：如果是有意新增，请同步上面 consumers 里的消费点登记。",
-            17,
+            19,
             TACZAttachmentModifierRegistry.registeredModifierIds().size,
         )
     }
