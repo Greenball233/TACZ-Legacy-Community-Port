@@ -1,6 +1,6 @@
 # TaCZ Legacy: Community Port CI 编译守门
 #
-# 目标：在 push / PR 到 master 时，只做最小编译校验，拦截主源码编译不过的改动。
+# 目标：在 push / PR 到 master 时，编译主源码并跑单元测试，拦截编译不过或测试挂掉的改动。
 # 不跑客户端 / 服务端实例——1.12.2 客户端烟测需要图形环境与完整 MC 资源，不适合 GitHub Actions，
 # 那部分仍由本地 scripts/runclient_smoke.sh 与维护者游戏内实测完成。
 #
@@ -50,5 +50,14 @@ jobs:
         env:
           GRADLE_OPTS: -Xmx3G
 
-      # 单元测试暂未纳入 CI：现有用例部分依赖 RFG 运行期资源，需先在干净环境跑通后再放开。
-      # 本地命令：./gradlew test
+      - name: Run unit tests
+        run: ./gradlew test --no-daemon -Dorg.gradle.java.home=$JAVA_HOME
+        env:
+          GRADLE_OPTS: -Xmx3G
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: build/test-results/test
