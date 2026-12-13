@@ -58,6 +58,9 @@ internal object TACZOpenALSoundEngine {
     @Volatile
     private var sourceFailStreak: Int = 0
 
+    /** 已记录过 buffer 缺失的音效，避免同一声源在日志里刷屏。 */
+    private val reportedMissingBuffers = ConcurrentHashMap.newKeySet<ResourceLocation>()
+
     private const val SOURCE_FAIL_STREAK_THRESHOLD: Int = 3
 
     @JvmStatic
@@ -92,6 +95,7 @@ internal object TACZOpenALSoundEngine {
             }
         }
         soundBuffers.clear()
+        reportedMissingBuffers.clear()
     }
 
     @JvmStatic
@@ -115,7 +119,12 @@ internal object TACZOpenALSoundEngine {
         if (!isOpenAlAvailable()) {
             return null
         }
-        val bufferId = soundBuffers[soundId] ?: return null
+        val bufferId = soundBuffers[soundId] ?: run {
+            if (reportedMissingBuffers.add(soundId)) {
+                TACZLegacy.logger.warn(MARKER, "Direct OpenAL has no decoded buffer for {} (missing/blocked in manifest)", soundId)
+            }
+            return null
+        }
         cleanupFinishedSources()
         trimOldestSourceIfNeeded()
 
@@ -147,6 +156,7 @@ internal object TACZOpenALSoundEngine {
             AL10.alSourcePlay(sourceId)
             if (AL10.alGetError() != AL10.AL_NO_ERROR) {
                 runCatching { AL10.alDeleteSources(sourceId) }
+                registerSourceFailure()
                 return null
             }
 
@@ -308,6 +318,7 @@ internal object TACZOpenALSoundEngine {
             return
         }
         deferredReload = null
+        TACZLegacy.logger.info(MARKER, "OpenAL context now ready; flushing deferred gun-pack audio preload (count={})", request.descriptors.size)
         executeReload(request.packSources, request.descriptors)
     }
 
@@ -346,9 +357,11 @@ internal object TACZOpenALSoundEngine {
             alBufferFailed,
             soundBuffers.size,
         )
-        // 解码都过了、但缓冲在 OpenAL 层全部创建失败：判定直连后端在本环境不可用，交由运行时降级。
-        if (alBufferFailed > 0 && loaded == 0) {
-            TACZAudioRuntime.markDirectBackendFailed("all-openal-buffers-failed")
+        // 直连一个 buffer 都没灌进去（解码全失败或 OpenAL 缓冲全失败）：判定直连后端在本环境不可用，交由运行时降级。
+        if (loaded == 0) {
+            TACZAudioRuntime.markDirectBackendFailed(
+                if (alBufferFailed > 0) "all-openal-buffers-failed" else "all-audio-decode-failed",
+            )
         }
     }
 
@@ -430,9 +443,23 @@ internal object TACZOpenALSoundEngine {
 
     private fun isOpenAlAvailable(): Boolean {
         return try {
-            AL10.alGetError()
-            openAlUnavailableLogged = false
-            true
+            val error = AL10.alGetError()
+            when (error) {
+                AL10.AL_NO_ERROR -> {
+                    openAlUnavailableLogged = false
+                    true
+                }
+                // 无当前 context（多为启动时序/线程未绑/Cleanroom 上下文未就绪）：保持可重试，不当作永久失败。
+                AL10.AL_INVALID_OPERATION, AL10.AL_INVALID_NAME -> {
+                    logOpenAlUnavailableOnce()
+                    false
+                }
+                else -> {
+                    TACZLegacy.logger.debug(MARKER, "OpenAL reported error code {} while probing availability", error)
+                    openAlUnavailableLogged = false
+                    true
+                }
+            }
         } catch (_: UnsatisfiedLinkError) {
             logOpenAlUnavailableOnce()
             TACZAudioRuntime.markDirectBackendFailed("openal-native-library-missing")

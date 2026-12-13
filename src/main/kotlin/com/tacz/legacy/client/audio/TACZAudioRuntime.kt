@@ -22,6 +22,7 @@ internal object TACZAudioRuntime {
 
     private val MARKER: Marker = MarkerManager.getMarker("TACZAudio")
     private val focusedSmokeRequestKeys = ConcurrentHashMap.newKeySet<String>()
+    private val loggedSubmissionKeys = ConcurrentHashMap.newKeySet<String>()
     private val recentSubmissions = ArrayDeque<TACZAudioSubmissionRecord>()
 
     @Volatile
@@ -69,6 +70,7 @@ internal object TACZAudioRuntime {
             recentSubmissions.clear()
         }
         focusedSmokeRequestKeys.clear()
+        loggedSubmissionKeys.clear()
     }
 
     @JvmStatic
@@ -391,14 +393,31 @@ internal object TACZAudioRuntime {
             recentSubmissions.addLast(record)
         }
 
-        if (!isFocusedSmokeEnabled()) {
+        val key = "${record.origin}|${record.soundId}|${record.backendMode}|${record.disposition}"
+
+        if (isFocusedSmokeEnabled()) {
+            if (focusedSmokeRequestKeys.add(key)) {
+                TACZLegacy.logger.info(
+                    MARKER,
+                    "[FocusedSmoke][Audio] request origin={} sound={} backend={} status={} result={} note={}",
+                    record.origin,
+                    record.soundId,
+                    record.backendMode.name.lowercase(),
+                    record.probeStatus,
+                    record.disposition,
+                    record.notes ?: "n/a",
+                )
+            }
             return
         }
 
-        val key = "${record.origin}|${record.soundId}|${record.backendMode}|${record.disposition}"
-        if (focusedSmokeRequestKeys.add(key)) {
-            TACZLegacy.logger.info(
-                "[FocusedSmoke][Audio] request origin={} sound={} backend={} status={} result={} note={}",
+        // 非 FocusedSmoke：失败/被拦截，或走了 vanilla 降级后端的播放，按 key 去重记录；直连成功不刷屏。
+        val noteWorthy = record.disposition != TACZAudioSubmissionDisposition.SUBMITTED_TO_BACKEND ||
+            record.backendMode == TACZAudioBackendMode.VANILLA_MINECRAFT
+        if (noteWorthy && loggedSubmissionKeys.add(key)) {
+            TACZLegacy.logger.warn(
+                MARKER,
+                "Audio play: origin={} sound={} backend={} status={} result={} note={}",
                 record.origin,
                 record.soundId,
                 record.backendMode.name.lowercase(),
