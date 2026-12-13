@@ -2,6 +2,7 @@ package com.tacz.legacy.client.event
 
 import com.tacz.legacy.api.entity.IGunOperator
 import com.tacz.legacy.api.item.IGun
+import com.tacz.legacy.client.renderer.other.GunHurtBobTweak
 import com.tacz.legacy.common.resource.GunDataAccessor
 import com.tacz.legacy.common.resource.TACZGunPropertyResolver
 import net.minecraft.client.Minecraft
@@ -42,6 +43,10 @@ private fun peakOf(spline: PolynomialSplineFunction?): Double {
 
     @JvmStatic
     internal fun onLocalGunFire(player: EntityPlayerSP, stack: ItemStack) {
+        // 可回滚开关（默认开启），便于 A/B 对比后坐改动
+        if (!com.tacz.legacy.common.config.LegacyConfigManager.client.enableCameraRecoil) {
+            return
+        }
         val iGun = stack.item as? IGun ?: return
         val gunData = GunDataAccessor.getGunData(iGun.getGunId(stack)) ?: return
         val operator = IGunOperator.fromLivingEntity(player)
@@ -111,5 +116,13 @@ yawSplineFunction?.takeIf { it.isValidPoint(elapsedMs) }?.let { spline ->
 
         event.pitch = pitch
         event.yaw = yaw
+
+        // 被枪械击中时的视角晃动：原版 hurtCameraEffect 已在 EntityRendererMixin
+        // 里整体 cancel，这里按枪包 hurt_bob_tweak_multiplier 叠加缩放后的点头。
+        // 按上游 X 轴（pitch）实现；旧版 Z 轴侧倾已废弃。受击方向 y 在 1.12 无同步包，
+        // 恒为 0 时上游共轭式退化为单轴旋转。
+        GunHurtBobTweak.computePitchDegrees(player, mc.renderPartialTicks)?.let { pitchOffset ->
+            event.pitch += pitchOffset
+        }
     }
 }

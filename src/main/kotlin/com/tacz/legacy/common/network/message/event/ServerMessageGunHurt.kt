@@ -22,6 +22,7 @@ public class ServerMessageGunHurt() : IMessage {
     private var baseAmount: Float = 0.0f
     private var isHeadShot: Boolean = false
     private var headShotMultiplier: Float = 1.0f
+    private var hurtBobTweakMultiplier: Float = 0.05f
 
     public constructor(
         bulletId: Int,
@@ -32,6 +33,7 @@ public class ServerMessageGunHurt() : IMessage {
         baseAmount: Float,
         isHeadShot: Boolean,
         headShotMultiplier: Float,
+        hurtBobTweakMultiplier: Float = 0.05f,
     ) : this() {
         this.bulletId = bulletId
         this.hurtEntityId = hurtEntityId
@@ -41,6 +43,7 @@ public class ServerMessageGunHurt() : IMessage {
         this.baseAmount = baseAmount
         this.isHeadShot = isHeadShot
         this.headShotMultiplier = headShotMultiplier
+        this.hurtBobTweakMultiplier = hurtBobTweakMultiplier
     }
 
     override fun fromBytes(buf: ByteBuf) {
@@ -52,6 +55,7 @@ public class ServerMessageGunHurt() : IMessage {
         baseAmount = buf.readFloat()
         isHeadShot = buf.readBoolean()
         headShotMultiplier = buf.readFloat()
+        hurtBobTweakMultiplier = buf.readFloat()
     }
 
     override fun toBytes(buf: ByteBuf) {
@@ -63,6 +67,7 @@ public class ServerMessageGunHurt() : IMessage {
         buf.writeFloat(baseAmount)
         buf.writeBoolean(isHeadShot)
         buf.writeFloat(headShotMultiplier)
+        buf.writeFloat(hurtBobTweakMultiplier)
     }
 
     public class Handler : IMessageHandler<ServerMessageGunHurt, IMessage?> {
@@ -72,6 +77,11 @@ public class ServerMessageGunHurt() : IMessage {
                 val bullet = world.getEntityByID(message.bulletId)
                 val hurtEntity = world.getEntityByID(message.hurtEntityId)
                 val attacker = world.getEntityByID(message.attackerId) as? EntityLivingBase
+                // 被子弹击中的本地玩家：记录受击晃动倍率（对齐上游 GunHurtBobTweak.markTimestamp）
+                if (hurtEntity != null && hurtEntity == Minecraft.getMinecraft().player) {
+                    com.tacz.legacy.client.renderer.other.GunHurtBobTweak
+                        .markTimestamp(message.hurtBobTweakMultiplier)
+                }
                 MinecraftForge.EVENT_BUS.post(
                     EntityHurtByGunEvent.Post(
                         bullet = bullet,

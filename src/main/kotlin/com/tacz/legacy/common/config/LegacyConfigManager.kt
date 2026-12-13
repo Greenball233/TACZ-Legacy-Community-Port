@@ -88,6 +88,10 @@ internal data class ClientConfigValues(
     var blockEntityTranslucent: Boolean = false,
     var screenDistanceCoefficient: Double = 1.33,
     var zoomSensitivityBaseMultiplier: Double = 1.0,
+    /** DATA-16：持枪第一人称原版受伤倾斜倍率（上游 GunHurtBobMultiplier，0 禁用、1 原版）。 */
+    var gunHurtBobMultiplier: Float = 0.1f,
+    /** 相机后坐开关，便于 A/B 对比后坐改动。 */
+    var enableCameraRecoil: Boolean = true,
     var enableOcularInflate: Boolean = true,
     var ocularInflate: Double = 0.0005,
     var vboDebugOverlayEnable: Boolean = false,
@@ -390,6 +394,8 @@ internal object LegacyConfigManager {
 
             client.screenDistanceCoefficient = cfg.getFloat("ScreenDistanceCoefficient", "Zoom", 1.33f, 0.0f, 3.0f, "Screen distance coefficient for zoom.").toDouble()
             client.zoomSensitivityBaseMultiplier = cfg.getFloat("ZoomSensitivityBaseMultiplier", "Zoom", 1.0f, 0.0f, 2.0f, "Zoom sensitivity base multiplier.").toDouble()
+            client.gunHurtBobMultiplier = cfg.getFloat("GunHurtBobMultiplier", "render", 0.1f, 0.0f, 1.0f, "First-person vanilla hurt tilt multiplier while holding a gun in the main hand. 0 disables it, 1 preserves vanilla strength.")
+            client.enableCameraRecoil = cfg.getBoolean("EnableCameraRecoil", "render", true, "Apply recoil to the player camera. Disable to A/B test recoil changes.")
 
             client.enableOcularInflate = cfg.getBoolean(
                 "EnableOcularInflate", "render", true,

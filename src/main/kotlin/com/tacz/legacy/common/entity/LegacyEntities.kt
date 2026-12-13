@@ -1021,6 +1021,8 @@ internal class EntityKineticBullet : EntityThrowable, IEntityAdditionalSpawnData
                 baseAmount = feedback.baseDamage,
                 isHeadShot = feedback.headShot,
                 headShotMultiplier = feedback.headShotMultiplier,
+                hurtBobTweakMultiplier = com.tacz.legacy.common.resource.GunDataAccessor
+                    .getGunData(gunId)?.hurtBobTweakMultiplier ?: 0.05f,
             ),
             world.provider.dimension,
         )
