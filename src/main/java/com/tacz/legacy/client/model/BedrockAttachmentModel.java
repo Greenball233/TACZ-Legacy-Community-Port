@@ -80,6 +80,8 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
     protected final List<List<BedrockPart>> ocularNodePaths = new ArrayList<>();
     protected final List<Boolean> scopeOcularFlags = new ArrayList<>();
     protected final List<List<BedrockPart>> divisionNodePaths = new ArrayList<>();
+    /** 镜片骨末端部件：开镜静态烘焙时整棵排除，避免与模板路径/lens pass 叠画。 */
+    protected final Set<BedrockPart> ocularParts = new HashSet<>();
     protected final List<List<BedrockPart>> laserBeamPaths = new ArrayList<>();
     /**
      * 上游模型约定：名字以 "_hide" 结尾、或叫 "hide_when_ads" 的部件，只在开镜（ADS）时隐藏。
@@ -149,9 +151,8 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
         cacheLaserBeamPaths();
         hideIndexedNodes(SCOPE_VIEW_NODE);
         hideIndexedNodes(DIVISION_NODE);
-        hideIndexedNodes(OCULAR_NODE);
-        hideIndexedNodes(OCULAR_SCOPE_NODE);
-        hideIndexedNodes(OCULAR_SIGHT_NODE);
+        // 镜片骨（ocular/ocular_scope/ocular_sight）初始保持可见：腰射与第三人称作为普通几何
+        // 随镜身一起画出；开镜静态烘焙再把它们排除，交回模板路径与 lens pass 分层。
         cacheAdsHideNodes();
     }
 
@@ -183,6 +184,7 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
             if (path != null) {
                 ocularNodePaths.add(path);
                 scopeOcularFlags.add(wrapper.scopeOcular);
+                ocularParts.add(path.get(path.size() - 1));
             }
         }
 
@@ -311,6 +313,14 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
             oldCull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
             GlStateManager.disableCull();
         }
+        // 诊断探针：TACZ_PROBE=noalpha（或 -Dtacz.probe=noalpha）时关闭 alpha test，A/B 验证
+        // 半透明镜片玻璃是否被 GL_GREATER 0.1 裁掉、镂空露出镜筒黑腔。默认关闭，不影响正常渲染。
+        boolean noAlpha = probeEnabled("noalpha");
+        boolean oldAlpha = false;
+        if (noAlpha) {
+            oldAlpha = GL11.glIsEnabled(GL11.GL_ALPHA_TEST);
+            GlStateManager.disableAlpha();
+        }
         try {
             renderAttachmentBody(attachmentItem, currentGunItem);
         } finally {
@@ -319,6 +329,13 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
                     GlStateManager.enableCull();
                 } else {
                     GlStateManager.disableCull();
+                }
+            }
+            if (noAlpha) {
+                if (oldAlpha) {
+                    GlStateManager.enableAlpha();
+                } else {
+                    GlStateManager.disableAlpha();
                 }
             }
         }
@@ -420,12 +437,14 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
         return mesh;
     }
 
-    /** References to the ADS-hide wrapper parts, for subtree exclusion during baking. */
+    /** References to the ADS-hide wrapper parts and optic lens parts, for subtree exclusion during baking. */
     private Set<BedrockPart> collectAdsHideParts() {
         Set<BedrockPart> parts = new HashSet<>();
         for (ModelRendererWrapper wrapper : adsHideWrappers) {
             parts.add(wrapper.getModelRenderer());
         }
+        // 开镜静态体不带镜片：镜片交回模板路径与 lens pass，避免叠画两次。
+        parts.addAll(ocularParts);
         return parts;
     }
 
@@ -1659,7 +1678,13 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
             logOcularPairing(tessellator);
         }
 
+        // 腰射/第三人称镜片已随静态烘焙几何画出，这里不再临时 reveal 镜片/分划；
+        // 只有真正进入开镜视图（ADS 进度过门槛）才走模板分层绘制。
+        boolean opticActive = resolveCurrentAimingProgress() > 0.05F;
         for (int i = 0; i < ocularNodePaths.size() && i < divisionNodePaths.size(); i++) {
+            if (!opticActive) {
+                continue;
+            }
             if (selective && !scopeOcularFlags.get(i)) {
                 GL11.glStencilFunc(GL11.GL_EQUAL, i + 1, 0xFF);
                 renderTempPart(divisionNodePaths.get(i));
