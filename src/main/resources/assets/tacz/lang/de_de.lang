@@ -171,6 +171,7 @@ key.tacz.refit.desc=Anpassen
 key.tacz.reload.desc=Nachladen
 key.tacz.shoot.desc=Schießen
 key.tacz.zoom.desc=Zoomen
+key.tacz.zoom_switch.desc=Zoomstufe wechseln
 message.tacz.convert_from_legacy=Alte Waffen Pakete gefunden. Willst du sie jetzt Konvertieren?
 message.tacz.convert_from_legacy.button=[Klick Mich Zum Konvertieren]
 message.tacz.convert_from_legacy.hide=Wenn du diese Nachricht nicht mehr sehen möchtest, dann ändere bitte denn Namen des alten Waffen Paket Ordners.

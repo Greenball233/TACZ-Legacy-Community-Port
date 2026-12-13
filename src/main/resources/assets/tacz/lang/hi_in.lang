@@ -205,6 +205,7 @@ key.tacz.fpv_return.desc=ड्रोन घर लौटे
 key.tacz.reload.desc=रीलोड
 key.tacz.shoot.desc=शूट
 key.tacz.zoom.desc=ज़ूम
+key.tacz.zoom_switch.desc=ज़ूम स्तर बदलें
 message.tacz.convert_from_legacy=पुराने वर्शन के गन पैक मिले। क्या आप अब इन्हें कन्वर्ट करना चाहते हैं?
 message.tacz.convert_from_legacy.button=[कन्वर्ट करने के लिए यहाँ क्लिक करें]
 message.tacz.convert_from_legacy.hide=यदि आप यह संदेश फिर नहीं देखना चाहते, कृपया पुराने गन पैक फ़ोल्डर का नाम बदलें।

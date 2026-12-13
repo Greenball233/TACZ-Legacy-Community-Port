@@ -171,6 +171,7 @@ key.tacz.refit.desc=カスタマイズ
 key.tacz.reload.desc=リロード
 key.tacz.shoot.desc=射撃
 key.tacz.zoom.desc=ズーム
+key.tacz.zoom_switch.desc=ズーム切替
 message.tacz.convert_from_legacy=古い銃パックを発見しました。今すぐ変換しますか？
 message.tacz.convert_from_legacy.button=[クリックして変換]
 message.tacz.convert_from_legacy.hide=このメッセージを非表示にする場合、古い銃パックのフォルダ名を変更してください。

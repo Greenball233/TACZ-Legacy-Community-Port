@@ -171,6 +171,7 @@ key.tacz.refit.desc=Genindstil
 key.tacz.reload.desc=Genlad
 key.tacz.shoot.desc=Skyd
 key.tacz.zoom.desc=Forstør
+key.tacz.zoom_switch.desc=Skift zoom-niveau
 message.tacz.convert_from_legacy=Find gamle våbenpakkeformater. Vil du konvertere dem nu?
 message.tacz.convert_from_legacy.button=[Klik Mig For At Konvertere]
 message.tacz.convert_from_legacy.hide=Hvis du ikke ønsker at se denne meddelelse igen, så omdøb venligst den gamle våbenpakkemappe.

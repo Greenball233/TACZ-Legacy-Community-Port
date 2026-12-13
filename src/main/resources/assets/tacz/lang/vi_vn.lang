@@ -171,6 +171,7 @@ key.tacz.refit.desc=Trang bị
 key.tacz.reload.desc=Nạp đạn
 key.tacz.shoot.desc=Bắn
 key.tacz.zoom.desc=Thu Phóng
+key.tacz.zoom_switch.desc=Chuyển mức thu phóng
 message.tacz.convert_from_legacy=Tìm thấy gói mở rộng cũ. Bạn có muốn chuyển đổi ngay?
 message.tacz.convert_from_legacy.button=[Bấm để Chuyển Đổi]
 message.tacz.convert_from_legacy.hide=Để không hiện thông báo này nữa, hãy thay đổi tên thư mục mở rộng cũ.

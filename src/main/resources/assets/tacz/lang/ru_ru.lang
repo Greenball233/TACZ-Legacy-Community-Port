@@ -171,6 +171,7 @@ key.tacz.refit.desc=Модификации
 key.tacz.reload.desc=Перезарядка
 key.tacz.shoot.desc=Выстрелить
 key.tacz.zoom.desc=Приближение
+key.tacz.zoom_switch.desc=Сменить кратность
 message.tacz.convert_from_legacy=Обнаружены паки старого формата. Произвести конвертацию?
 message.tacz.convert_from_legacy.button=[Нажмите для конвертирования]
 message.tacz.convert_from_legacy.hide=Если Вы больше не хотите видеть это сообщение, переименуйте папку со старыми паками.

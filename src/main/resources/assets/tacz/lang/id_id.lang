@@ -171,6 +171,7 @@ key.tacz.refit.desc=Pasang
 key.tacz.reload.desc=Isi Ulang
 key.tacz.shoot.desc=Tembak
 key.tacz.zoom.desc=Perbesar
+key.tacz.zoom_switch.desc=Ganti tingkat zoom
 message.tacz.convert_from_legacy=Ditemukan gun pack yang lama. Apakah kamu ingin mengkonversi nya sekarang?
 message.tacz.convert_from_legacy.button=[Tekan Ini Untuk Mengkonversi]
 message.tacz.convert_from_legacy.hide=Jika kamu tidak ingin melihat pesan ini lagi, tolong gantilah nama folder gun pack yang lama.

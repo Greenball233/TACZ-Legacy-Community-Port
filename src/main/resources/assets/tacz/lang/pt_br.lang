@@ -171,6 +171,7 @@ key.tacz.refit.desc=Colocar Assessórios
 key.tacz.reload.desc=Recarregar
 key.tacz.shoot.desc=Disparar
 key.tacz.zoom.desc=Zoom
+key.tacz.zoom_switch.desc=Trocar nível de zoom
 message.tacz.convert_from_legacy=Versões antigas de pacotes de armas encontradas. Quer convertê-los agora?
 message.tacz.convert_from_legacy.button=[Clique aqui para converter]
 message.tacz.convert_from_legacy.hide=Se você não deseja mais ver esta mensagem, mude o nome da pasta antiga dos pacotes de armas.

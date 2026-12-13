@@ -47,6 +47,7 @@ public object TACZNetworkHandler {
         registerC2S<ClientMessageFpvExit>()
         registerC2S<ClientMessageFpvReturn>()
         registerC2S<ClientMessageSetAttachmentVariant>()
+        registerC2S<ClientMessageSetZoomNumber>()
         registerC2S<ClientMessageSetSlotAdapter>()
         registerC2S<ClientMessageAmmoStorageClick>()
         // 协议版本协商回执（只能追加到 C2S 末尾）。

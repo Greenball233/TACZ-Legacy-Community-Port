@@ -171,6 +171,7 @@ key.tacz.refit.desc=Eklenti Modunu Aç
 key.tacz.reload.desc=Yeniden Doldur
 key.tacz.shoot.desc=Ateş
 key.tacz.zoom.desc=Yakınlaştırma
+key.tacz.zoom_switch.desc=Yakınlaştırma seviyesini değiştir
 message.tacz.convert_from_legacy=Eski sürüm silah paketleri bulundu. Dönüştürmek ister misiniz?
 message.tacz.convert_from_legacy.button=[Dönüştürmek İçin Bana Tıkla]
 message.tacz.convert_from_legacy.hide=Eğer bu mesajı görmek istemiyorsanız lütfen eski silah paketi dizininin adını değiştirin.

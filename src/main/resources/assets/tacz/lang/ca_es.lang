@@ -171,6 +171,7 @@ key.tacz.refit.desc=Modificar l'arma
 key.tacz.reload.desc=Recarrega
 key.tacz.shoot.desc=Disparar
 key.tacz.zoom.desc=Zoom
+key.tacz.zoom_switch.desc=Canviar nivell de zoom
 message.tacz.convert_from_legacy=S'han trobat versions antigues del paquet d'armes. Vols reconvertir-les ara?
 message.tacz.convert_from_legacy.button=[Clica'm per convertir]
 message.tacz.convert_from_legacy.hide=Si no vols tornar a veure aquest missatge, canvia el nom de la carpeta del paquet d'armes antic.

@@ -171,6 +171,7 @@ key.tacz.refit.desc=Egokitu
 key.tacz.reload.desc=Birkargatu
 key.tacz.shoot.desc=Tiroa
 key.tacz.zoom.desc=Zoom
+key.tacz.zoom_switch.desc=Aldatu zoom maila
 message.tacz.convert_from_legacy=Bertsio zaharretako arma-paketeak aurkitu dugu. Orain bihurtu nahi al dituzu?
 message.tacz.convert_from_legacy.button=klikatu konbertitzeko
 message.tacz.convert_from_legacy.hide=Ez nai baduzu ikusi mensaje au berriro, mesedez bataiatu karpeta gun pack zaharra.

@@ -171,6 +171,7 @@ key.tacz.refit.desc=Dopasuj
 key.tacz.reload.desc=Przeładuj
 key.tacz.shoot.desc=Strzał
 key.tacz.zoom.desc=Przybliż
+key.tacz.zoom_switch.desc=Zmień poziom zoomu
 message.tacz.convert_from_legacy=Znaleziono paczki broni w starym formacie. Czy chcesz je skonwertować?
 message.tacz.convert_from_legacy.button=[Kliknij, by skonwertować]
 message.tacz.convert_from_legacy.hide=Jeśli nie chcesz widzieć tej wiadomości ponownie, zmień nazwę starego folderu paczki broni.

@@ -205,6 +205,7 @@ key.tacz.fpv_return.desc=无人机返航
 key.tacz.reload.desc=换弹
 key.tacz.shoot.desc=射击
 key.tacz.zoom.desc=缩放
+key.tacz.zoom_switch.desc=切换倍率档位
 message.tacz.convert_from_legacy=检测到旧版枪械包，是否进行转换？
 message.tacz.convert_from_legacy.button=[点我转换]
 message.tacz.convert_from_legacy.hide=如果你不想再看见此条消息，请重命名旧的枪包文件夹

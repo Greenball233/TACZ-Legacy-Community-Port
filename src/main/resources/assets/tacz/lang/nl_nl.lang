@@ -205,6 +205,7 @@ key.tacz.fpv_return.desc=Drone terug naar basis
 key.tacz.reload.desc=Herladen
 key.tacz.shoot.desc=Schieten
 key.tacz.zoom.desc=Zoom
+key.tacz.zoom_switch.desc=Zoomstand wisselen
 message.tacz.convert_from_legacy=Oude versies van wapenpakketten gevonden. Wil je ze nu converteren?
 message.tacz.convert_from_legacy.button=[Klik hier om te converteren]
 message.tacz.convert_from_legacy.hide=Als je dit bericht niet meer wilt zien, hernoem dan de oude map van het wapenpakket.

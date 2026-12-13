@@ -4,6 +4,8 @@ import com.tacz.legacy.api.entity.IGunOperator
 import com.tacz.legacy.api.entity.ShootResult
 import com.tacz.legacy.api.client.other.KeepingItemRenderer
 import com.tacz.legacy.api.item.IGun
+import com.tacz.legacy.api.item.IAttachment
+import com.tacz.legacy.api.item.attachment.AttachmentType
 import com.tacz.legacy.api.item.gun.FireMode
 import com.tacz.legacy.TACZLegacy
 import com.tacz.legacy.client.animation.statemachine.GunAnimationConstant
@@ -25,8 +27,11 @@ import com.tacz.legacy.common.network.message.client.ClientMessagePlayerFireSele
 import com.tacz.legacy.common.network.message.client.ClientMessagePlayerMelee
 import com.tacz.legacy.common.network.message.client.ClientMessagePlayerReload
 import com.tacz.legacy.common.network.message.client.ClientMessagePlayerShoot
+import com.tacz.legacy.common.network.message.client.ClientMessageSetZoomNumber
 import com.tacz.legacy.common.resource.GunDataAccessor
 import com.tacz.legacy.common.resource.BoltType
+import com.tacz.legacy.common.resource.TACZGunPackPresentation
+import com.tacz.legacy.common.resource.TACZGunPackRuntimeRegistry
 import com.tacz.legacy.common.item.LegacyRuntimeTooltipSupport
 import com.tacz.legacy.common.config.InteractKeyConfigRead
 import net.minecraft.client.Minecraft
@@ -37,6 +42,7 @@ import net.minecraft.util.EnumActionResult
 import net.minecraft.util.EnumHand
 import net.minecraft.util.math.RayTraceResult
 import net.minecraft.util.text.TextComponentTranslation
+import org.lwjgl.input.Mouse
 
 internal object LegacyClientPlayerGunBridge {
     private var lastHeldGunSignature: String? = null
@@ -84,6 +90,7 @@ internal object LegacyClientPlayerGunBridge {
         // 疾跑不再打断换弹：按 0.7.0.1 之后的反馈，边跑边换弹是主流手感（CoD 式），
         // 之前 sprint 上升沿取消装填会让玩家觉得"换弹总是失败"，故取消该行为。
         processAimInput(player, operator)
+        processZoomSwitchInput(player, operator)
         processReloadInput(player, operator)
         processFireSelectInput(player, operator)
         processInspectInput(player, operator)
@@ -149,6 +156,45 @@ internal object LegacyClientPlayerGunBridge {
         while (LegacyKeyBindings.AIM.isPressed) {
             setAimState(operator, !operator.getSynIsAiming())
         }
+    }
+
+    private fun processZoomSwitchInput(player: EntityPlayerSP, operator: IGunOperator): Unit {
+        if (!IGun.mainHandHoldGun(player)) return
+        // 仅开镜状态切换倍率；在界面、FPV 遥控期间不响应。
+        if (!operator.getSynIsAiming()) return
+        if (Minecraft.getMinecraft().currentScreen != null) return
+
+        val gunStack = player.heldItemMainhand
+        val iGun = gunStack.item as? IGun ?: return
+        val attachmentStack = iGun.getAttachment(gunStack, AttachmentType.SCOPE)
+            .takeIf { !it.isEmpty }
+            ?: iGun.getBuiltinAttachment(gunStack, AttachmentType.SCOPE)
+        val attachment = IAttachment.getIAttachmentOrNull(attachmentStack) ?: return
+
+        val snapshot = TACZGunPackRuntimeRegistry.getSnapshot()
+        var attachmentId = iGun.getAttachmentId(gunStack, AttachmentType.SCOPE)
+        if (attachmentId == com.tacz.legacy.api.DefaultAssets.EMPTY_ATTACHMENT_ID) {
+            attachmentId = iGun.getBuiltInAttachmentId(gunStack, AttachmentType.SCOPE)
+        }
+        val zoomLevels = TACZGunPackPresentation.resolveAttachmentZoomLevels(snapshot, attachmentId) ?: return
+        // 单倍镜没有档位可切，直接忽略。
+        if (zoomLevels.size <= 1) return
+
+        var direction = 0
+        while (LegacyKeyBindings.ZOOM_SWITCH.isPressed) {
+            direction += 1
+        }
+        val wheel = Mouse.getEventDWheel()
+        if (wheel > 0) direction += 1 else if (wheel < 0) direction -= 1
+        if (direction == 0) return
+
+        val current = attachment.getZoomNumber(attachmentStack)
+        val next = Math.floorMod(current + direction, zoomLevels.size)
+        attachment.setZoomNumber(attachmentStack, next)
+        iGun.installAttachment(gunStack, attachmentStack)
+        TACZNetworkHandler.sendToServer(
+            ClientMessageSetZoomNumber(player.inventory.currentItem, AttachmentType.SCOPE, next)
+        )
     }
 
     private fun processReloadInput(player: EntityPlayerSP, operator: IGunOperator): Unit {

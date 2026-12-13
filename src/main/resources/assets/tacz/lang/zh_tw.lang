@@ -174,6 +174,7 @@ key.tacz.refit.desc=改裝
 key.tacz.reload.desc=重新裝填
 key.tacz.shoot.desc=射擊
 key.tacz.zoom.desc=倍鏡焦距
+key.tacz.zoom_switch.desc=切換倍率檔位
 message.tacz.convert_from_legacy=偵測到舊版槍包，你想要現在就轉換成新版架構嗎?
 message.tacz.convert_from_legacy.button=[點擊這裡以開始轉換]
 message.tacz.convert_from_legacy.hide=若不希望再看見這條提示，請重新命名舊槍包資料夾

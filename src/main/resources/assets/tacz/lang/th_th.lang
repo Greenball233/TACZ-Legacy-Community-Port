@@ -171,6 +171,7 @@ key.tacz.refit.desc=ปรับแต่งอาวุธ
 key.tacz.reload.desc=โหลดกระสุนใหม่
 key.tacz.shoot.desc=ยิง
 key.tacz.zoom.desc=ซูม
+key.tacz.zoom_switch.desc=สลับระดับซูม
 message.tacz.convert_from_legacy=พบ Gun Pack เวอร์ชันเก่า ต้องการแปลงตอนนี้เลยหรือไม่?
 message.tacz.convert_from_legacy.button=[คลิกเพื่อแปลง]
 message.tacz.convert_from_legacy.hide=หากไม่ต้องการเห็นข้อความนี้อีก กรุณาเปลี่ยนชื่อโฟลเดอร์ Gun Pack เก่า

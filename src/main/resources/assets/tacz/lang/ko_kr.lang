@@ -171,6 +171,7 @@ key.tacz.refit.desc=개조
 key.tacz.reload.desc=재장전
 key.tacz.shoot.desc=사격
 key.tacz.zoom.desc=확대
+key.tacz.zoom_switch.desc=배율 단계 전환
 message.tacz.convert_from_legacy=이전 버전의 총 팩을 찾았습니다. 지금 변환하시겠습니까?
 message.tacz.convert_from_legacy.button=[여기를 클릭해서 변환하기]
 message.tacz.convert_from_legacy.hide=이 메시지를 더 이상 보고 싶지 않으시면 이전 총 팩 폴더 이름을 변경해주세요.

@@ -171,6 +171,7 @@ key.tacz.refit.desc=Переобладнати
 key.tacz.reload.desc=Перезарядити
 key.tacz.shoot.desc=Стріляти
 key.tacz.zoom.desc=Наблизити
+key.tacz.zoom_switch.desc=Змінити кратність
 message.tacz.convert_from_legacy=Знайдено пакунки зброї старої версії. Хочете конвертувати їх зараз?
 message.tacz.convert_from_legacy.button=[Натисніть тут для конвертації]
 message.tacz.convert_from_legacy.hide=Якщо ви більше не хочете бачити це повідомлення, будь ласка, перейменуйте стару теку з пакунками зброї.
