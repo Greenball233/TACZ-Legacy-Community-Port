@@ -6,6 +6,7 @@ import com.tacz.legacy.common.inventory.ChunkLoaderContainer
 import com.tacz.legacy.common.network.TACZNetworkHandler
 import com.tacz.legacy.common.network.message.client.ClientMessageChunkLoaderMode
 import com.tacz.legacy.common.network.message.client.ClientMessageChunkLoaderSelect
+import com.tacz.legacy.common.network.message.client.ClientMessageChunkLoaderTicking
 import net.minecraft.client.gui.GuiButton
 import net.minecraft.client.gui.inventory.GuiContainer
 import net.minecraft.client.renderer.GlStateManager
@@ -22,12 +23,13 @@ internal class ChunkLoaderScreen(
 
     init {
         xSize = 176
-        ySize = 120
+        ySize = 150
     }
 
     private val ranges: IntArray get() = ChunkLoaderTileEntity.RANGES
 
     private lateinit var modeButton: GuiButton
+    private lateinit var tickingButton: GuiButton
 
     override fun initGui() {
         super.initGui()
@@ -38,7 +40,7 @@ internal class ChunkLoaderScreen(
             val button = GuiButton(
                 10 + index,
                 startX + index * (btnWidth + gap),
-                guiTop + 68,
+                guiTop + 86,
                 btnWidth,
                 20,
                 "${range}×${range}",
@@ -47,16 +49,30 @@ internal class ChunkLoaderScreen(
         }
         modeButton = GuiButton(
             20,
-            guiLeft + 38,
-            guiTop + 92,
-            100,
+            guiLeft + 8,
+            guiTop + 110,
+            80,
             20,
             "",
         )
         buttonList.add(modeButton)
+        tickingButton = GuiButton(
+            30,
+            guiLeft + 90,
+            guiTop + 110,
+            78,
+            20,
+            "",
+        )
+        buttonList.add(tickingButton)
     }
 
     override fun actionPerformed(button: GuiButton) {
+        if (button.id == 30) {
+            val current = menu.tile?.ticking ?: false
+            TACZNetworkHandler.sendToServer(ClientMessageChunkLoaderTicking(menu.windowId, !current))
+            return
+        }
         if (button.id == 20) {
             val current = menu.tile?.mode ?: ChunkLoaderTileEntity.MODE_REDSTONE
             val next = if (current == ChunkLoaderTileEntity.MODE_ALWAYS_ON) {
@@ -103,13 +119,13 @@ internal class ChunkLoaderScreen(
             0xFFFFFF,
         )
 
-        // 加载范围
+        // 加载范围（所选档位）
         val range = te?.range ?: ChunkLoaderTileEntity.DEFAULT_RANGE
         TACZAsciiFontHelper.drawStringWithShadow(
             fontRenderer,
             I18n.format("gui.tacz.chunk_loader.range", range, range),
             10f,
-            23f,
+            22f,
             0xFFFFFF,
         )
 
@@ -119,8 +135,8 @@ internal class ChunkLoaderScreen(
             if (active) "gui.tacz.chunk_loader.active" else "gui.tacz.chunk_loader.inactive",
         )
         val statusColor = if (active) 0xFF55FF55.toInt() else 0xFF8A8F98.toInt()
-        drawRect(10, 34, 16, 40, statusColor)
-        TACZAsciiFontHelper.drawStringWithShadow(fontRenderer, status, 22f, 33f, statusColor)
+        drawRect(10, 33, 16, 39, statusColor)
+        TACZAsciiFontHelper.drawStringWithShadow(fontRenderer, status, 22f, 32f, statusColor)
 
         // 拥有者
         val owner = te?.ownerName ?: "—"
@@ -128,7 +144,7 @@ internal class ChunkLoaderScreen(
             fontRenderer,
             I18n.format("gui.tacz.chunk_loader.owner", owner),
             10f,
-            46f,
+            43f,
             0xCCCCCC,
         )
 
@@ -136,11 +152,33 @@ internal class ChunkLoaderScreen(
         val posText = te?.getPos()?.let {
             I18n.format("gui.tacz.chunk_loader.pos", it.x, it.y, it.z)
         } ?: "—"
-        TACZAsciiFontHelper.drawStringWithShadow(fontRenderer, posText, 10f, 59f, 0xFF9CA4B2.toInt())
+        TACZAsciiFontHelper.drawStringWithShadow(fontRenderer, posText, 10f, 54f, 0xFF9CA4B2.toInt())
+
+        // 实际生效档位与覆盖区块数（受深度上限钳制后的值）
+        val side = te?.effectiveSide() ?: ChunkLoaderTileEntity.DEFAULT_RANGE
+        val count = te?.loadedChunkCount() ?: (ChunkLoaderTileEntity.DEFAULT_RANGE * ChunkLoaderTileEntity.DEFAULT_RANGE)
+        TACZAsciiFontHelper.drawStringWithShadow(
+            fontRenderer,
+            I18n.format("gui.tacz.chunk_loader.actual_range", side, side, count),
+            10f,
+            65f,
+            0xCCCCCC,
+        )
+
+        // 所选档位被深度上限截断时给出提示
+        if (te?.isClamped() == true) {
+            TACZAsciiFontHelper.drawStringWithShadow(
+                fontRenderer,
+                I18n.format("gui.tacz.chunk_loader.clamped"),
+                10f,
+                76f,
+                0xFFFFAA00.toInt(),
+            )
+        }
 
         // 档位按钮：当前档禁用（高亮态），无权限全部禁用
         val access = hasAccess()
-        buttonList.filter { it.id != 20 }.forEachIndexed { index, button ->
+        buttonList.filter { it.id in 10..19 }.forEachIndexed { index, button ->
             val target = ranges[index]
             button.enabled = access && target != range
             button.displayString = "${target}×${target}"
@@ -159,13 +197,26 @@ internal class ChunkLoaderScreen(
         )
         modeButton.enabled = access
 
+        // 实体激活按钮：开 = 覆盖区块实体按 tick 更新；关 = 仅加载区块
+        val ticking = te?.ticking ?: false
+        val tickingKey = if (ticking) {
+            "gui.tacz.chunk_loader.ticking_on"
+        } else {
+            "gui.tacz.chunk_loader.ticking_off"
+        }
+        tickingButton.displayString = I18n.format(
+            "gui.tacz.chunk_loader.ticking_label",
+            I18n.format(tickingKey),
+        )
+        tickingButton.enabled = access
+
         // 底部版权署名（居中，暗灰）
         val copyright = I18n.format("gui.tacz.chunk_loader.copyright")
         TACZAsciiFontHelper.drawCenteredStringWithShadow(
             fontRenderer,
             copyright,
             xSize / 2,
-            106,
+            134,
             0xFF6A707C.toInt(),
         )
     }

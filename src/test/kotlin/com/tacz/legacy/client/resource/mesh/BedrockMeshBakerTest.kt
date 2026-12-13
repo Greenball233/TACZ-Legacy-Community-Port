@@ -3,6 +3,7 @@ package com.tacz.legacy.client.resource.mesh
 import com.tacz.legacy.client.model.bedrock.BedrockCube
 import com.tacz.legacy.client.model.bedrock.BedrockCubeBox
 import com.tacz.legacy.client.model.bedrock.BedrockPart
+import com.tacz.legacy.client.model.bedrock.BedrockPolygon
 import net.minecraft.client.renderer.BufferBuilder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -21,6 +22,7 @@ class BedrockMeshBakerTest {
         // Anything that is not a box/per-face is treated as curved and rejected whole-model.
         return object : BedrockCube {
             override fun compile(buffer: BufferBuilder?) = Unit
+            override fun getPolygons(): Array<BedrockPolygon> = emptyArray()
         }
     }
 

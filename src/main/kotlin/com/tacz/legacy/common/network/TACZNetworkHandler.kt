@@ -18,7 +18,7 @@ import net.minecraftforge.fml.relauncher.Side
 public object TACZNetworkHandler {
 
     /** 网络协议版本：仅在线格式或消息注册布局变化时 bump，与 mod 版本号无关。 */
-    public const val PROTOCOL_VERSION: String = "1.0.0"
+    public const val PROTOCOL_VERSION: String = "1.0.1"
 
     @JvmField
     public val CHANNEL: SimpleNetworkWrapper = NetworkRegistry.INSTANCE.newSimpleChannel(TACZLegacy.MOD_ID)
@@ -50,6 +50,7 @@ public object TACZNetworkHandler {
         registerC2S<ClientMessageSetZoomNumber>()
         registerC2S<ClientMessageSetSlotAdapter>()
         registerC2S<ClientMessageAmmoStorageClick>()
+        registerC2S<ClientMessageChunkLoaderTicking>()
         // 协议版本协商回执（只能追加到 C2S 末尾）。
         registerC2S<ClientMessageProtocolVersion>()
 

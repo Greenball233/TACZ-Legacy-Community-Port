@@ -245,6 +245,9 @@ internal class ChunkLoaderTileEntity : TileEntity(), ITickable {
     internal var mode: Int = MODE_REDSTONE
     internal var active: Boolean = false
 
+    /** 是否申请 ENTITY_TICKING 票：覆盖区块内实体按 tick 更新；false 用 NORMAL 票，仅加载区块。 */
+    internal var ticking: Boolean = false
+
     /** 运行时票引用，不写 NBT。 */
     private var ticket: ForgeChunkManager.Ticket? = null
 
@@ -295,6 +298,25 @@ internal class ChunkLoaderTileEntity : TileEntity(), ITickable {
         return mode
     }
 
+    /**
+     * 切换票类型：实体激活（ENTITY_TICKING）/ 仅加载（NORMAL）。
+     * 票已存在时释放旧票、按新类型重新申请；未激活则只改标记，等激活时按新类型申请。
+     */
+    internal fun applyTicking(target: Boolean) {
+        if (target == ticking) return
+        ticking = target
+        markDirty()
+        if (ticket != null) {
+            releaseTicket()
+            if (active) ensureTicket()
+        }
+        val w = world
+        if (w != null) {
+            val state = w.getBlockState(pos)
+            w.notifyBlockUpdate(pos, state, state, 3)
+        }
+    }
+
     /** 每 tick 核对激活条件；常开模式忽略红石信号。 */
     override fun update() {
         if (world == null || world.isRemote) return
@@ -339,7 +361,8 @@ internal class ChunkLoaderTileEntity : TileEntity(), ITickable {
 
     private fun ensureTicket() {
         if (world == null || world.isRemote || ticket != null) return
-        val t = ForgeChunkManager.requestTicket(TACZLegacy, world, ForgeChunkManager.Type.NORMAL) ?: return
+        val type = if (ticking) ForgeChunkManager.Type.ENTITY else ForgeChunkManager.Type.NORMAL
+        val t = ForgeChunkManager.requestTicket(TACZLegacy, world, type) ?: return
         val data = t.modData
         data.setLong("X", pos.x.toLong())
         data.setLong("Y", pos.y.toLong())
@@ -374,6 +397,15 @@ internal class ChunkLoaderTileEntity : TileEntity(), ITickable {
     /** 供客户端渲染读取实际生效档位（区块边长）。 */
     internal fun renderSide(): Int = effectiveRange()
 
+    /** 实际生效边长（受深度上限钳制），供面板展示。 */
+    internal fun effectiveSide(): Int = effectiveRange()
+
+    /** 覆盖区块总数。 */
+    internal fun loadedChunkCount(): Int = effectiveRange() * effectiveRange()
+
+    /** 所选档位是否被深度上限截断。 */
+    internal fun isClamped(): Boolean = range != effectiveRange()
+
     private fun chunkList(): List<ChunkPos> {
         val side = effectiveRange()
         val center = ChunkPos(pos)
@@ -398,6 +430,7 @@ internal class ChunkLoaderTileEntity : TileEntity(), ITickable {
         range = compound.getInteger("Range").let { if (it in MIN_RANGE..MAX_RANGE) it else DEFAULT_RANGE }
         mode = compound.getInteger("Mode").let { if (it == MODE_ALWAYS_ON) MODE_ALWAYS_ON else MODE_REDSTONE }
         active = compound.getBoolean("Active")
+        ticking = compound.getBoolean("Ticking")
     }
 
     override fun writeToNBT(compound: NBTTagCompound): NBTTagCompound {
@@ -407,6 +440,7 @@ internal class ChunkLoaderTileEntity : TileEntity(), ITickable {
         tag.setInteger("Range", range)
         tag.setInteger("Mode", mode)
         tag.setBoolean("Active", active)
+        tag.setBoolean("Ticking", ticking)
         return tag
     }
 

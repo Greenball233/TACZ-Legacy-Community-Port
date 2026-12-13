@@ -5,14 +5,14 @@ TACZ-Legacy pulls every player-facing string from plain text language files. Add
 - **Mod:** unofficial 1.12.2 Forge port of TaCZ
 - **License:** GPL-3.0
 - **Language files:** `src/main/resources/assets/tacz/lang/`
-- **Baseline:** `en_us.lang` has **484 keys** (deduplicated) and is the source of truth.
-- **Shipped locales:** **23** language files, all at full 484-key coverage.
+- **Baseline:** `en_us.lang` has **490 keys** (deduplicated) and is the source of truth.
+- **Shipped locales:** **23** language files, all at full 490-key coverage.
 
 ---
 
 ## Supported languages
 
-All 23 files reach full 484-key coverage (every baseline key has a translated value; placeholders and `§` color codes are aligned to the English file). They are split into two support states:
+All 23 files reach full 490-key coverage (every baseline key has a translated value; placeholders and `§` color codes are aligned to the English file). They are split into two support states:
 
 ### Verified in-game
 
@@ -20,9 +20,9 @@ These are **fully supported and have been tested in the actual client with no kn
 
 | Locale | Language | File | Keys | Status |
 |---|---|---|---:|---|
-| `en_us` | English (US) | `en_us.lang` | 484 | Verified in-game (baseline) |
-| `zh_cn` | Chinese (Simplified) | `zh_cn.lang` | 484 | Verified in-game |
-| `zh_tw` | Chinese (Traditional) | `zh_tw.lang` | 484 | Verified in-game |
+| `en_us` | English (US) | `en_us.lang` | 490 | Verified in-game (baseline) |
+| `zh_cn` | Chinese (Simplified) | `zh_cn.lang` | 490 | Verified in-game |
+| `zh_tw` | Chinese (Traditional) | `zh_tw.lang` | 490 | Verified in-game |
 
 ### Translated only — pending native / player testing
 
@@ -30,26 +30,26 @@ The languages below have a complete translation, but **have not yet been verifie
 
 | Locale | Language | File | Keys | Status |
 |---|---|---|---:|---|
-| `ar_sa` | Arabic | `ar_sa.lang` | 484 | Translated only, needs testing |
-| `ca_es` | Catalan | `ca_es.lang` | 484 | Translated only, needs testing |
-| `da_dk` | Danish | `da_dk.lang` | 484 | Translated only, needs testing |
-| `de_de` | German | `de_de.lang` | 484 | Translated only, needs testing |
-| `es_es` | Spanish | `es_es.lang` | 484 | Translated only, needs testing |
-| `eu_es` | Basque | `eu_es.lang` | 484 | Translated only, needs testing |
-| `fr_fr` | French | `fr_fr.lang` | 484 | Translated only, needs testing |
-| `hi_in` | Hindi | `hi_in.lang` | 484 | Translated only, needs testing |
-| `id_id` | Indonesian | `id_id.lang` | 484 | Translated only, needs testing |
-| `it_it` | Italian | `it_it.lang` | 484 | Translated only, needs testing |
-| `ja_jp` | Japanese | `ja_jp.lang` | 484 | Translated only, needs testing |
-| `ko_kr` | Korean | `ko_kr.lang` | 484 | Translated only, needs testing |
-| `nl_nl` | Dutch | `nl_nl.lang` | 484 | Translated only, needs testing |
-| `pl_pl` | Polish | `pl_pl.lang` | 484 | Translated only, needs testing |
-| `pt_br` | Portuguese (Brazil) | `pt_br.lang` | 484 | Translated only, needs testing |
-| `ru_ru` | Russian | `ru_ru.lang` | 484 | Translated only, needs testing |
-| `th_th` | Thai | `th_th.lang` | 484 | Translated only, needs testing |
-| `tr_tr` | Turkish | `tr_tr.lang` | 484 | Translated only, needs testing |
-| `uk_ua` | Ukrainian | `uk_ua.lang` | 484 | Translated only, needs testing |
-| `vi_vn` | Vietnamese | `vi_vn.lang` | 484 | Translated only, needs testing |
+| `ar_sa` | Arabic | `ar_sa.lang` | 490 | Translated only, needs testing |
+| `ca_es` | Catalan | `ca_es.lang` | 490 | Translated only, needs testing |
+| `da_dk` | Danish | `da_dk.lang` | 490 | Translated only, needs testing |
+| `de_de` | German | `de_de.lang` | 490 | Translated only, needs testing |
+| `es_es` | Spanish | `es_es.lang` | 490 | Translated only, needs testing |
+| `eu_es` | Basque | `eu_es.lang` | 490 | Translated only, needs testing |
+| `fr_fr` | French | `fr_fr.lang` | 490 | Translated only, needs testing |
+| `hi_in` | Hindi | `hi_in.lang` | 490 | Translated only, needs testing |
+| `id_id` | Indonesian | `id_id.lang` | 490 | Translated only, needs testing |
+| `it_it` | Italian | `it_it.lang` | 490 | Translated only, needs testing |
+| `ja_jp` | Japanese | `ja_jp.lang` | 490 | Translated only, needs testing |
+| `ko_kr` | Korean | `ko_kr.lang` | 490 | Translated only, needs testing |
+| `nl_nl` | Dutch | `nl_nl.lang` | 490 | Translated only, needs testing |
+| `pl_pl` | Polish | `pl_pl.lang` | 490 | Translated only, needs testing |
+| `pt_br` | Portuguese (Brazil) | `pt_br.lang` | 490 | Translated only, needs testing |
+| `ru_ru` | Russian | `ru_ru.lang` | 490 | Translated only, needs testing |
+| `th_th` | Thai | `th_th.lang` | 490 | Translated only, needs testing |
+| `tr_tr` | Turkish | `tr_tr.lang` | 490 | Translated only, needs testing |
+| `uk_ua` | Ukrainian | `uk_ua.lang` | 490 | Translated only, needs testing |
+| `vi_vn` | Vietnamese | `vi_vn.lang` | 490 | Translated only, needs testing |
 
 > **How to read the status**
 > - **Verified in-game** — confirmed working in a real client; no known display or wording problems.
@@ -78,7 +78,7 @@ tooltip.tacz.chunk_loader.desc=Keeps surrounding chunks loaded so remote devices
 
 ### Key categories
 
-The 484 baseline keys are grouped by their prefix. New content usually adds keys under one of these existing prefixes.
+The 490 baseline keys are grouped by their prefix. New content usually adds keys under one of these existing prefixes.
 
 | Prefix | Count | Content |
 |---|---:|---|
@@ -136,7 +136,7 @@ The 484 baseline keys are grouped by their prefix. New content usually adds keys
 
 1. Fork the repository.
 2. Open your language file in `src/main/resources/assets/tacz/lang/`.
-3. Compare it against `en_us.lang` (the source of truth, 484 keys):
+3. Compare it against `en_us.lang` (the source of truth, 490 keys):
    - Fill in any missing keys.
    - Replace values that are still English with your translation.
    - Fix empty values.
