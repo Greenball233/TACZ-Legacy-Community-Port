@@ -1,5 +1,6 @@
 package com.tacz.legacy.common.network.message.client
 
+import com.tacz.legacy.common.item.equipment.MeleeItem
 import io.netty.buffer.ByteBuf
 import net.minecraft.entity.player.EntityPlayerMP
 import net.minecraftforge.fml.common.network.simpleimpl.IMessage
@@ -32,7 +33,11 @@ public class ClientMessageMeleeSwing() : IMessage, IMessageHandler<ClientMessage
     override fun onMessage(message: ClientMessageMeleeSwing, ctx: MessageContext): IMessage? {
         val player: EntityPlayerMP = ctx.serverHandler.player
         player.serverWorld.addScheduledTask {
-            // TODO(ugc-melee): 取主手 UGC 近战武器，按 attackSide 走索敌/出伤/击退/耐久损耗链路。
+            val stack = player.heldItemMainhand
+            val item = stack.item
+            if (item is MeleeItem) {
+                item.performSwing(player, stack, message.attackSide)
+            }
         }
         return null
     }
