@@ -1,5 +1,7 @@
 package com.tacz.legacy.common.item.equipment
 
+import com.tacz.legacy.common.network.TACZNetworkHandler
+import com.tacz.legacy.common.network.message.event.ServerMessageConsumableUse
 import com.tacz.legacy.common.resource.equipment.ConsumableData
 import net.minecraft.entity.EntityLivingBase
 import net.minecraft.entity.player.EntityPlayer
@@ -87,6 +89,13 @@ internal class ConsumableItem : Item() {
             val entry = EquipmentItemSupport.consumable(getConsumableId(stack) ?: return stack) ?: return stack
             applyEffects(entity, entry.data)
             consumeAfterUse(stack, entity, entry.data)
+            val id = getConsumableId(stack)?.toString()
+            if (id != null) {
+                TACZNetworkHandler.sendToTrackingEntity(
+                    ServerMessageConsumableUse(entity.entityId, id),
+                    entity,
+                )
+            }
         }
         return stack
     }

@@ -1,5 +1,7 @@
 package com.tacz.legacy.common.item.equipment
 
+import com.tacz.legacy.common.network.TACZNetworkHandler
+import com.tacz.legacy.common.network.message.event.ServerMessageMeleeSwing
 import com.tacz.legacy.common.resource.equipment.MeleeWeaponData
 import net.minecraft.entity.EntityLivingBase
 import net.minecraft.item.Item
@@ -82,7 +84,14 @@ internal class MeleeItem : Item() {
      * 耐久损耗 durabilityDamage、移动加成 movement、冷却 cooldown/delay。
      */
     override fun hitEntity(stack: ItemStack, target: EntityLivingBase, attacker: EntityLivingBase): Boolean {
-        // TODO(ugc-melee): 接入近战伤害与耐久损耗。
+        // TODO(ugc-melee): 接入近战伤害与耐久损耗；attackSide 后续按连击左右轮换。
+        val id = getMeleeId(stack)?.toString()
+        if (id != null) {
+            TACZNetworkHandler.sendToTrackingEntity(
+                ServerMessageMeleeSwing(attacker.entityId, id, ATTACK_SIDE_LEFT),
+                attacker,
+            )
+        }
         return super.hitEntity(stack, target, attacker)
     }
 
@@ -96,5 +105,6 @@ internal class MeleeItem : Item() {
 
     private companion object {
         const val TAG: String = "MeleeId"
+        const val ATTACK_SIDE_LEFT: Byte = 0
     }
 }

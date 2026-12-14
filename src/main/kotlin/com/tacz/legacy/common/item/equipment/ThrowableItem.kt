@@ -1,6 +1,8 @@
 package com.tacz.legacy.common.item.equipment
 
 import com.tacz.legacy.common.entity.EntityGrenade
+import com.tacz.legacy.common.network.TACZNetworkHandler
+import com.tacz.legacy.common.network.message.event.ServerMessageThrowableState
 import com.tacz.legacy.common.resource.equipment.ThrowableData
 import net.minecraft.entity.player.EntityPlayer
 import net.minecraft.item.Item
@@ -77,6 +79,7 @@ internal class ThrowableItem : Item() {
         }
         // 冷却骨架：共享冷却 capability 后续接入，此处先允许进入使用状态。
         playerIn.setActiveHand(handIn)
+        broadcastState(playerIn, stack, STATE_START)
         return ActionResult.newResult(EnumActionResult.SUCCESS, stack)
     }
 
@@ -97,6 +100,15 @@ internal class ThrowableItem : Item() {
         entity.shootFromRotation(player)
         world.spawnEntity(entity)
         stack.shrink(1)
+        broadcastState(player, stack, STATE_THROW)
+    }
+
+    private fun broadcastState(player: EntityPlayer, stack: ItemStack, state: Byte) {
+        val id = getThrowableId(stack) ?: return
+        TACZNetworkHandler.sendToTrackingEntity(
+            ServerMessageThrowableState(player.entityId, id.toString(), state),
+            player,
+        )
     }
 
     private fun ensureTag(stack: ItemStack): NBTTagCompound {
@@ -109,5 +121,8 @@ internal class ThrowableItem : Item() {
 
     private companion object {
         const val TAG: String = "ThrowableId"
+        const val STATE_START: Byte = 0
+        const val STATE_THROW: Byte = 1
+        const val STATE_ABORT: Byte = 2
     }
 }
