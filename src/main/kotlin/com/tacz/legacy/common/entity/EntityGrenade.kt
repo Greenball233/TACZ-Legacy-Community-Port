@@ -4,11 +4,13 @@ import com.tacz.legacy.TACZLegacy
 import com.tacz.legacy.common.resource.equipment.ExplodeThrowableData
 import com.tacz.legacy.common.resource.equipment.ThrowableData
 import io.netty.buffer.ByteBuf
+import net.minecraftforge.fml.common.network.ByteBufUtils
 import net.minecraft.entity.EntityLivingBase
 import net.minecraft.entity.projectile.EntityThrowable
 import net.minecraft.nbt.NBTTagCompound
 import net.minecraft.util.math.AxisAlignedBB
 import net.minecraft.util.math.RayTraceResult
+import net.minecraft.util.EnumParticleTypes
 import net.minecraft.world.World
 import net.minecraftforge.fml.common.registry.IEntityAdditionalSpawnData
 import net.minecraftforge.fml.relauncher.Side
@@ -46,6 +48,10 @@ internal class EntityGrenade : EntityThrowable, IEntityAdditionalSpawnData {
     private var maxLife: Int = MAX_LIFE_BASELINE
     private var shouldBounce: Boolean = true
     private var hitDamage: Float = 1.0f
+    private var brokeOnGround: Boolean = false
+    private var tailParticleName: String? = null
+    private val tailParticle: EnumParticleTypes?
+        get() = resolveTailParticle(tailParticleName)
 
     // ---- 爆炸参数（explode 类型） ----
     private var explodeRadius: Float = RADIUS_BASELINE
@@ -84,6 +90,8 @@ internal class EntityGrenade : EntityThrowable, IEntityAdditionalSpawnData {
         bounceFriction = entity.bounceFactor.coerceIn(0.0, 1.0)
         restitution = bounceFriction
         hitDamage = entity.hitDamage
+        brokeOnGround = entity.brokeOnGround
+        tailParticleName = entity.tailParticles
         maxLife = if (entity.lifeTime < 0) Int.MAX_VALUE else entity.lifeTime
         fuseTicks = (maxLife - cookedTicks).coerceAtLeast(0)
         explode?.let {
@@ -105,6 +113,16 @@ internal class EntityGrenade : EntityThrowable, IEntityAdditionalSpawnData {
     }
 
     override fun getGravityVelocity(): Float = gravity
+
+    /** 尾迹粒子注册名 → 1.12.2 粒子枚举；无法识别回落普通烟雾，空值不产生尾迹。 */
+    private fun resolveTailParticle(name: String?): EnumParticleTypes? = when (name) {
+        null, "" -> null
+        "minecraft:large_smoke", "minecraft:campfire_signal_smoke" -> EnumParticleTypes.SMOKE_LARGE
+        "minecraft:poof" -> EnumParticleTypes.EXPLOSION_NORMAL
+        "minecraft:bubble" -> EnumParticleTypes.WATER_BUBBLE
+        "minecraft:splash" -> EnumParticleTypes.WATER_SPLASH
+        else -> EnumParticleTypes.SMOKE_NORMAL
+    }
 
     /** 定时引信：命中不触发爆炸，留空实现。 */
     override fun onImpact(result: RayTraceResult) = Unit
@@ -135,6 +153,9 @@ internal class EntityGrenade : EntityThrowable, IEntityAdditionalSpawnData {
             if (!resting) {
                 updateRotationFromMotion()
             }
+            tailParticle?.let {
+                world.spawnParticle(it, posX, posY + 0.35, posZ, 0.0, 0.01, 0.0)
+            }
             return
         }
 
@@ -155,6 +176,12 @@ internal class EntityGrenade : EntityThrowable, IEntityAdditionalSpawnData {
         val ceilingBottom = if (motionY > 0.0) ceilingBottomY() else null
 
         if (supportTop != null) {
+            // 落地即破：接触支撑面直接起爆，不再弹跳。
+            if (brokeOnGround) {
+                onLifeEnd()
+                setDead()
+                return
+            }
             posY = supportTop
             setPosition(posX, posY, posZ)
             if (motionY < -REST_THRESHOLD_BASELINE) {
@@ -223,6 +250,13 @@ internal class EntityGrenade : EntityThrowable, IEntityAdditionalSpawnData {
 
         freeFromSolid()
         updateRotationFromMotion()
+    }
+
+    /** 遥控起爆入口：触发生命周期结束并移除实体，防重复调用。 */
+    fun detonate() {
+        if (isDead) return
+        onLifeEnd()
+        setDead()
     }
 
     /** 生命周期结束钩子：explode 类型在此爆炸；其余类型（闪/烟/粘/云）后续实现。 */
@@ -317,6 +351,8 @@ internal class EntityGrenade : EntityThrowable, IEntityAdditionalSpawnData {
         compound.setFloat("Radius", explodeRadius)
         compound.setFloat("Damage", explodeDamage)
         compound.setBoolean("DestroyBlocks", destroyBlocks)
+        compound.setBoolean("BrokeOnGround", brokeOnGround)
+        compound.setString("TailParticle", tailParticleName ?: "")
     }
 
     override fun readEntityFromNBT(compound: NBTTagCompound) {
@@ -329,6 +365,8 @@ internal class EntityGrenade : EntityThrowable, IEntityAdditionalSpawnData {
         explodeRadius = compound.getFloat("Radius")
         explodeDamage = compound.getFloat("Damage")
         destroyBlocks = compound.getBoolean("DestroyBlocks")
+        brokeOnGround = compound.getBoolean("BrokeOnGround")
+        tailParticleName = compound.getString("TailParticle").ifEmpty { null }
     }
 
     override fun writeSpawnData(buffer: ByteBuf) {
@@ -337,6 +375,8 @@ internal class EntityGrenade : EntityThrowable, IEntityAdditionalSpawnData {
         buffer.writeDouble(motionX)
         buffer.writeDouble(motionY)
         buffer.writeDouble(motionZ)
+        buffer.writeBoolean(brokeOnGround)
+        ByteBufUtils.writeUTF8String(buffer, tailParticleName ?: "")
     }
 
     override fun readSpawnData(buffer: ByteBuf) {
@@ -345,6 +385,8 @@ internal class EntityGrenade : EntityThrowable, IEntityAdditionalSpawnData {
         motionX = buffer.readDouble()
         motionY = buffer.readDouble()
         motionZ = buffer.readDouble()
+        brokeOnGround = buffer.readBoolean()
+        tailParticleName = ByteBufUtils.readUTF8String(buffer).ifEmpty { null }
         updateRotationFromMotion()
     }
 

@@ -325,6 +325,7 @@ item.tacz.grenade.name=Frag Grenade
 item.tacz.ugc_melee.name=Melee Weapon
 item.tacz.ugc_throwable.name=Throwable
 item.tacz.ugc_consumable.name=Consumable
+item.tacz.ugc_detonator.name=Detonator
 entity.tacz.grenade.name=Frag Grenade
 item.tacz.gun_mob_spawn_egg.name=Soldier Spawn Egg
 item.tacz.gun_mob_elite_spawn_egg.name=Special Forces Spawn Egg

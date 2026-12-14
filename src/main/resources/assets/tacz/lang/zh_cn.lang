@@ -326,6 +326,7 @@ item.tacz.grenade.name=破片手雷
 item.tacz.ugc_melee.name=近战武器
 item.tacz.ugc_throwable.name=投掷物
 item.tacz.ugc_consumable.name=消耗品
+item.tacz.ugc_detonator.name=起爆器
 entity.tacz.grenade.name=破片手雷
 item.tacz.gun_mob_spawn_egg.name=军人刷怪蛋
 item.tacz.gun_mob_elite_spawn_egg.name=特种兵刷怪蛋

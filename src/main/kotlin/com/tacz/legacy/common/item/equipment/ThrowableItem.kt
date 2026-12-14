@@ -2,6 +2,7 @@ package com.tacz.legacy.common.item.equipment
 
 import com.tacz.legacy.TACZLegacy
 import com.tacz.legacy.common.entity.EntityGrenade
+import com.tacz.legacy.common.item.LegacyItems
 import com.tacz.legacy.common.network.TACZNetworkHandler
 import com.tacz.legacy.common.network.message.event.ServerMessageThrowableState
 import com.tacz.legacy.common.resource.equipment.ThrowableData
@@ -168,6 +169,14 @@ internal class ThrowableItem : Item() {
         world.spawnEntity(entity)
         stack.shrink(1)
         EquipmentCooldown.addCooldown(player, cooldownCategory(id, data.cooldownCategory), data.cooldown)
+
+        // 遥控起爆：出手后交接雷管，记录被引爆实体；右键雷管远程起爆。
+        if (data.explode?.remoteDetonation == true) {
+            val detonator = ItemStack(LegacyItems.UGC_DETONATOR)
+            LegacyItems.UGC_DETONATOR.recordEntity(detonator, entity.entityId)
+            player.setHeldItem(EnumHand.MAIN_HAND, detonator)
+        }
+
         broadcastState(player, stack, STATE_THROW)
     }
 
