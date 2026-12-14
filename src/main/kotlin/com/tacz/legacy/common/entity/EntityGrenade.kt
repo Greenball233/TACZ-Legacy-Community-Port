@@ -66,12 +66,16 @@ internal class EntityGrenade : EntityThrowable, IEntityAdditionalSpawnData {
         )
     }
 
-    /** 数据驱动构造器：从 UGC 投掷物定义烘焙物理与爆炸参数。 */
+    /**
+     * 数据驱动构造器：从 UGC 投掷物定义烘焙物理与爆炸参数。
+     * @param cookedTicks cookable 温雷已消耗的 tick 数，抛出时从引信寿命中扣除（下限 0）。
+     */
     constructor(
         world: World,
         shooter: EntityLivingBase,
         data: ThrowableData,
         explode: ExplodeThrowableData?,
+        cookedTicks: Int = 0,
     ) : this(world, shooter) {
         val entity = data.entity
         throwSpeed = data.initialSpeed.coerceAtLeast(0.1)
@@ -81,7 +85,7 @@ internal class EntityGrenade : EntityThrowable, IEntityAdditionalSpawnData {
         restitution = bounceFriction
         hitDamage = entity.hitDamage
         maxLife = if (entity.lifeTime < 0) Int.MAX_VALUE else entity.lifeTime
-        fuseTicks = maxLife
+        fuseTicks = (maxLife - cookedTicks).coerceAtLeast(0)
         explode?.let {
             explodeRadius = it.radius
             explodeDamage = it.damage.toFloat()

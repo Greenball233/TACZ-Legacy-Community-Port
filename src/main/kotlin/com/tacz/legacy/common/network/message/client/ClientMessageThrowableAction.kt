@@ -1,5 +1,6 @@
 package com.tacz.legacy.common.network.message.client
 
+import com.tacz.legacy.common.item.equipment.ThrowableItem
 import io.netty.buffer.ByteBuf
 import net.minecraft.entity.player.EntityPlayerMP
 import net.minecraftforge.fml.common.network.ByteBufUtils
@@ -38,7 +39,11 @@ public class ClientMessageThrowableAction() : IMessage, IMessageHandler<ClientMe
     override fun onMessage(message: ClientMessageThrowableAction, ctx: MessageContext): IMessage? {
         val player: EntityPlayerMP = ctx.serverHandler.player
         player.serverWorld.addScheduledTask {
-            // TODO(ugc-throw): 收口到 ThrowableItem：START 进入使用，RELEASE 按准备时长校验后抛出实体。
+            val stack = player.heldItemMainhand
+            val item = stack.item
+            if (item is ThrowableItem) {
+                item.handleServerAction(player, stack, message.state)
+            }
         }
         return null
     }

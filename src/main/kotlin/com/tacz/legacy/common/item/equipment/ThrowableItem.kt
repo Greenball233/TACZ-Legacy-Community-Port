@@ -1,9 +1,11 @@
 package com.tacz.legacy.common.item.equipment
 
+import com.tacz.legacy.TACZLegacy
 import com.tacz.legacy.common.entity.EntityGrenade
 import com.tacz.legacy.common.network.TACZNetworkHandler
 import com.tacz.legacy.common.network.message.event.ServerMessageThrowableState
 import com.tacz.legacy.common.resource.equipment.ThrowableData
+import net.minecraft.entity.EntityLivingBase
 import net.minecraft.entity.player.EntityPlayer
 import net.minecraft.item.Item
 import net.minecraft.item.ItemStack
@@ -13,6 +15,7 @@ import net.minecraft.util.EnumActionResult
 import net.minecraft.util.EnumHand
 import net.minecraft.util.NonNullList
 import net.minecraft.util.ResourceLocation
+import net.minecraft.util.text.TextFormatting
 import net.minecraft.world.World
 import net.minecraftforge.fml.relauncher.Side
 import net.minecraftforge.fml.relauncher.SideOnly
@@ -20,8 +23,13 @@ import net.minecraftforge.fml.relauncher.SideOnly
 /**
  * UGC 投掷物物品（数据驱动）。
  *
- * 右键进入使用状态；松手且达到准备时间后抛出，实体由 [EntityGrenade] 按 [ThrowableData] 跑物理与爆炸。
- * 温雷（cookable）耗尽寿命在脚下起爆的链路留钩子，本轮骨架不接遥控起爆器。
+ * 交互流程对齐 LRT：
+ * - 右键进入使用状态（副手拒绝；共享冷却拦截）；
+ * - 松手时已握持时长达到 [ThrowableData.prepareTime] 才抛出，不足则不抛、不消耗；
+ * - [ThrowableData.cookable] 温雷：握持达到 prepareTime + 实体寿命后原地起爆并结束使用；
+ * - 抛出时把温掉的 tick 从引信寿命中扣除，按 [ThrowableData.cooldownCategory] 写共享冷却。
+ *
+ * 遥控起爆器（remoteDetonation）与第三人称动作回放动画保留后续接入。
  */
 internal class ThrowableItem : Item() {
 
@@ -57,6 +65,9 @@ internal class ThrowableItem : Item() {
         return entry.data.stackSize.coerceAtLeast(1)
     }
 
+    /** 使用时长挂起：等待松手或温雷超时，不按固定读条结束。 */
+    override fun getMaxItemUseDuration(stack: ItemStack): Int = 72000
+
     override fun getItemStackDisplayName(stack: ItemStack): String {
         val id = getThrowableId(stack) ?: return super.getItemStackDisplayName(stack)
         val entry = EquipmentItemSupport.throwable(id) ?: return EquipmentItemSupport.prettyName(id)
@@ -68,40 +79,100 @@ internal class ThrowableItem : Item() {
         val id = getThrowableId(stack) ?: return
         val entry = EquipmentItemSupport.throwable(id) ?: return
         EquipmentItemSupport.localizedTooltip(entry.index.tooltip)?.let {
-            tooltip += "${net.minecraft.util.text.TextFormatting.GRAY}$it"
+            tooltip += "${TextFormatting.GRAY}$it"
         }
     }
 
     override fun onItemRightClick(worldIn: World, playerIn: EntityPlayer, handIn: EnumHand): ActionResult<ItemStack> {
-        val stack = playerIn.getHeldItem(handIn)
-        if (worldIn.isRemote) {
-            return ActionResult.newResult(EnumActionResult.PASS, stack)
+        val held = playerIn.getHeldItem(handIn)
+        if (handIn == EnumHand.OFF_HAND) {
+            return fail(held)
         }
-        // 冷却骨架：共享冷却 capability 后续接入，此处先允许进入使用状态。
+        val entry = EquipmentItemSupport.throwable(getThrowableId(held) ?: return fail(held)) ?: return fail(held)
+        val data = entry.data
+
+        if (EquipmentCooldown.isOnCooldown(playerIn, cooldownCategory(entry.id, data.cooldownCategory))) {
+            return fail(held)
+        }
+
         playerIn.setActiveHand(handIn)
-        broadcastState(playerIn, stack, STATE_START)
-        return ActionResult.newResult(EnumActionResult.SUCCESS, stack)
+        broadcastState(playerIn, held, STATE_START)
+        return ActionResult.newResult(EnumActionResult.SUCCESS, held)
     }
 
-    override fun onPlayerStoppedUsing(stack: ItemStack, worldIn: World, entityLiving: net.minecraft.entity.EntityLivingBase, timeLeft: Int) {
+    override fun onPlayerStoppedUsing(stack: ItemStack, worldIn: World, entityLiving: EntityLivingBase, timeLeft: Int) {
         if (worldIn.isRemote) return
+        if (entityLiving !is EntityPlayer) return
         val entry = EquipmentItemSupport.throwable(getThrowableId(stack) ?: return) ?: return
-        // 准备时间（prepareTime）门槛与温雷耗尽起爆留后续接入；骨架阶段松手即抛出。
-        throwThrowable(worldIn, entityLiving as EntityPlayer, stack, entry.data)
+        val data = entry.data
+
+        val used = entityLiving.itemInUseMaxCount
+        // 准备时间门槛：握持不足不抛、不消耗。
+        if (used < data.prepareTime) return
+
+        // 仅温雷（cookable）把已握时间从引信寿命中扣除；普通投掷物寿命不变。
+        val cooked = if (data.cookable) (used - data.prepareTime).coerceAtLeast(0) else 0
+        throwThrowable(worldIn, entityLiving, stack, data, entry.id, cooked)
     }
 
-    /** 温雷 tick 钩子：cookable 且寿命耗尽时脚下起爆（本轮留空，后续实现）。 */
-    override fun onUsingTick(stack: ItemStack, player: net.minecraft.entity.EntityLivingBase, count: Int) {
-        // TODO(ugc-throw): cookable 温雷耗尽 → 原地起爆；遥控起爆器 DetonatorItem 后续接入。
+    override fun onUsingTick(stack: ItemStack, player: EntityLivingBase, count: Int) {
+        if (player.world.isRemote) return
+        if (player !is EntityPlayer) return
+        val entry = EquipmentItemSupport.throwable(getThrowableId(stack) ?: return) ?: return
+        val data = entry.data
+        if (!data.cookable) return
+
+        val used = player.itemInUseMaxCount
+        // 温雷耗尽：达到 prepareTime + 实体寿命 → 原地起爆并结束使用。
+        if (used >= data.prepareTime + data.entity.lifeTime) {
+            throwThrowable(player.world, player, stack, data, entry.id, data.entity.lifeTime)
+            player.stopActiveHand()
+        }
     }
 
-    private fun throwThrowable(world: World, player: EntityPlayer, stack: ItemStack, data: ThrowableData) {
-        val entity = EntityGrenade(world, player, data, data.explode)
+    /**
+     * C2S 报文收口入口（备用通道）：START 进入使用并校验冷却，THROW 按准备时长校验后抛出。
+     * 主交互路径仍走原版 Item 钩子；本方法供后续动作/动画同步报文复用，避免重复出伤逻辑。
+     */
+    fun handleServerAction(player: EntityPlayer, stack: ItemStack, state: Byte) {
+        if (player.world.isRemote) return
+        val entry = EquipmentItemSupport.throwable(getThrowableId(stack) ?: return) ?: return
+        val data = entry.data
+
+        when (state) {
+            STATE_START -> {
+                if (EquipmentCooldown.isOnCooldown(player, cooldownCategory(entry.id, data.cooldownCategory))) return
+                player.setActiveHand(EnumHand.MAIN_HAND)
+                broadcastState(player, stack, STATE_START)
+            }
+            STATE_THROW -> {
+                val used = player.itemInUseMaxCount
+                if (used < data.prepareTime) return
+                val cooked = if (data.cookable) (used - data.prepareTime).coerceAtLeast(0) else 0
+                throwThrowable(player.world, player, stack, data, entry.id, cooked)
+            }
+            else -> Unit
+        }
+    }
+
+    private fun throwThrowable(
+        world: World,
+        player: EntityPlayer,
+        stack: ItemStack,
+        data: ThrowableData,
+        id: ResourceLocation,
+        cookedTicks: Int,
+    ) {
+        val entity = EntityGrenade(world, player, data, data.explode, cookedTicks)
         entity.shootFromRotation(player)
         world.spawnEntity(entity)
         stack.shrink(1)
+        EquipmentCooldown.addCooldown(player, cooldownCategory(id, data.cooldownCategory), data.cooldown)
         broadcastState(player, stack, STATE_THROW)
     }
+
+    private fun cooldownCategory(id: ResourceLocation, explicit: ResourceLocation?): ResourceLocation =
+        explicit ?: ResourceLocation(TACZLegacy.MOD_ID, "throwable_${id.path}")
 
     private fun broadcastState(player: EntityPlayer, stack: ItemStack, state: Byte) {
         val id = getThrowableId(stack) ?: return
@@ -110,6 +181,9 @@ internal class ThrowableItem : Item() {
             player,
         )
     }
+
+    private fun fail(stack: ItemStack): ActionResult<ItemStack> =
+        ActionResult.newResult(EnumActionResult.FAIL, stack)
 
     private fun ensureTag(stack: ItemStack): NBTTagCompound {
         val existing = stack.tagCompound
