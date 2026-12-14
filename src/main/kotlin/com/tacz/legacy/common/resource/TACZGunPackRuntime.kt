@@ -17,6 +17,10 @@ import com.tacz.legacy.api.modifier.JsonProperty
 import com.tacz.legacy.api.modifier.Modifier
 import com.tacz.legacy.api.modifier.ModifierEvaluator
 import com.tacz.legacy.api.modifier.ParameterizedCachePair
+import com.tacz.legacy.common.resource.equipment.TACZLoadedConsumable
+import com.tacz.legacy.common.resource.equipment.TACZLoadedMelee
+import com.tacz.legacy.common.resource.equipment.TACZLoadedThrowable
+import com.tacz.legacy.common.resource.equipment.EquipmentDefinitions
 import net.minecraft.util.ResourceLocation
 import net.minecraftforge.common.MinecraftForge
 import net.minecraftforge.fml.common.FMLCommonHandler
@@ -447,6 +451,10 @@ internal data class TACZRuntimeSnapshot(
     val slotAdapterData: Map<ResourceLocation, JsonObject> = emptyMap(),
     /** ADS 曲线预设：assets 下 ads_presets 目录的 json，被 gun display 的 ads_preset 引用。 */
     val adsPresets: Map<ResourceLocation, TACZDisplayDefinition> = emptyMap(),
+    /** UGC 自定义装备：近战 / 投掷物 / 消耗品（类型层数据驱动，不构成独立 mod）。 */
+    val melee: Map<ResourceLocation, TACZLoadedMelee> = emptyMap(),
+    val throwables: Map<ResourceLocation, TACZLoadedThrowable> = emptyMap(),
+    val consumables: Map<ResourceLocation, TACZLoadedConsumable> = emptyMap(),
     /**
      * 1.20 原版粒子表达式定义（particle_definitions 目录）的 identifier 登记。
      * 1.12.2 无对应表达式引擎，仅登记 + 计数告警，不解析、不渲染。
@@ -593,6 +601,9 @@ internal object TACZGunPackScanner {
         val slotAdapterData = LinkedHashMap<ResourceLocation, JsonObject>()
         val adsPresets = LinkedHashMap<ResourceLocation, TACZDisplayDefinition>()
         val particleDefinitions = mutableListOf<ResourceLocation>()
+        val melee = LinkedHashMap<ResourceLocation, TACZLoadedMelee>()
+        val throwables = LinkedHashMap<ResourceLocation, TACZLoadedThrowable>()
+        val consumables = LinkedHashMap<ResourceLocation, TACZLoadedConsumable>()
         val issues = mutableListOf<String>()
     }
 
@@ -627,6 +638,9 @@ internal object TACZGunPackScanner {
         dst.attachmentVariantData.putAll(src.attachmentVariantData)
         dst.slotAdapterData.putAll(src.slotAdapterData)
         dst.adsPresets.putAll(src.adsPresets)
+        dst.melee.putAll(src.melee)
+        dst.throwables.putAll(src.throwables)
+        dst.consumables.putAll(src.consumables)
         dst.particleDefinitions.addAll(src.particleDefinitions)
         dst.issues.addAll(src.issues)
     }
@@ -671,6 +685,13 @@ internal object TACZGunPackScanner {
     /** 1.20 粒子表达式定义：assets/<ns>/particle_definitions/<name>.particle.json，仅登记不渲染。 */
     private val PARTICLE_DEFINITION_PATTERN: Pattern =
         Pattern.compile("^assets/([a-z0-9_.-]+)/particle_definitions/([\\w/.-]+)\\.json$", Pattern.CASE_INSENSITIVE)
+    /** UGC 自定义装备索引：data/<ns>/index/{melee,throwable,consumable}/<id>.json。 */
+    private val MELEE_INDEX_PATTERN: Pattern =
+        Pattern.compile("^data/([a-z0-9_.-]+)/index/melee/([\\w/.-]+)\\.json$", Pattern.CASE_INSENSITIVE)
+    private val THROWABLE_INDEX_PATTERN: Pattern =
+        Pattern.compile("^data/([a-z0-9_.-]+)/index/throwable/([\\w/.-]+)\\.json$", Pattern.CASE_INSENSITIVE)
+    private val CONSUMABLE_INDEX_PATTERN: Pattern =
+        Pattern.compile("^data/([a-z0-9_.-]+)/index/consumable/([\\w/.-]+)\\.json$", Pattern.CASE_INSENSITIVE)
 
     internal fun scan(packsRoot: File): TACZRuntimeSnapshot {
         if (!packsRoot.exists()) {
@@ -818,6 +839,9 @@ internal object TACZGunPackScanner {
             attachmentVariantData = shared.attachmentVariantData.toMap(),
             slotAdapterData = shared.slotAdapterData.toMap(),
             adsPresets = shared.adsPresets.toMap(),
+            melee = shared.melee.toMap(),
+            throwables = shared.throwables.toMap(),
+            consumables = shared.consumables.toMap(),
             particleDefinitions = shared.particleDefinitions.toList(),
             translations = shared.translations.mapValues { (_, values) -> values.toMap() },
             issues = shared.issues.toList(),
@@ -1058,6 +1082,27 @@ internal object TACZGunPackScanner {
                         val particleId = identifier
                             ?.let { runCatching { ResourceLocation(it) }.getOrNull() } ?: fileId
                         result.particleDefinitions += particleId
+                    }
+                    MELEE_INDEX_PATTERN.matcher(entryName).matches() -> {
+                        val id = resourceIdFrom(entryName, MELEE_INDEX_PATTERN)
+                        val index = EquipmentDefinitions.parseMeleeIndex(
+                            TACZJson.parseElement(requireNotNull(source.readText(entryName))),
+                        )
+                        result.melee[id] = TACZLoadedMelee(id = id, index = index, data = index.data)
+                    }
+                    THROWABLE_INDEX_PATTERN.matcher(entryName).matches() -> {
+                        val id = resourceIdFrom(entryName, THROWABLE_INDEX_PATTERN)
+                        val index = EquipmentDefinitions.parseThrowableIndex(
+                            TACZJson.parseElement(requireNotNull(source.readText(entryName))),
+                        )
+                        result.throwables[id] = TACZLoadedThrowable(id = id, index = index, data = index.data)
+                    }
+                    CONSUMABLE_INDEX_PATTERN.matcher(entryName).matches() -> {
+                        val id = resourceIdFrom(entryName, CONSUMABLE_INDEX_PATTERN)
+                        val index = EquipmentDefinitions.parseConsumableIndex(
+                            TACZJson.parseElement(requireNotNull(source.readText(entryName))),
+                        )
+                        result.consumables[id] = TACZLoadedConsumable(id = id, index = index, data = index.data)
                     }
                 }
             } catch (throwable: Throwable) {

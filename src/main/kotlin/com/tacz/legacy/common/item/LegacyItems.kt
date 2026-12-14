@@ -16,6 +16,9 @@ import com.tacz.legacy.common.config.LegacyConfigManager
 import com.tacz.legacy.common.entity.EntityFpvDrone
 import com.tacz.legacy.common.entity.EntityGrenade
 import com.tacz.legacy.common.entity.TargetMinecartEntity
+import com.tacz.legacy.common.item.equipment.ConsumableItem
+import com.tacz.legacy.common.item.equipment.MeleeItem
+import com.tacz.legacy.common.item.equipment.ThrowableItem
 import com.tacz.legacy.common.network.TACZNetworkHandler
 import com.tacz.legacy.common.network.message.event.ServerMessageFpvControlState
 import com.tacz.legacy.common.resource.BoltType
@@ -69,6 +72,9 @@ internal object LegacyItems {
     internal val DRONE_MILITARY: DroneItem = DroneItem(isMilitary = true).named("drone_military", LegacyCreativeTabs.TACTICAL)
     internal val FPV_DRONE: FpvDroneItem = FpvDroneItem().named("fpv_drone", LegacyCreativeTabs.TACTICAL)
     internal val GRENADE: GrenadeItem = GrenadeItem().named("grenade", LegacyCreativeTabs.TACTICAL)
+    internal val UGC_MELEE: MeleeItem = MeleeItem().named("ugc_melee", LegacyCreativeTabs.TACTICAL)
+    internal val UGC_THROWABLE: ThrowableItem = ThrowableItem().named("ugc_throwable", LegacyCreativeTabs.TACTICAL)
+    internal val UGC_CONSUMABLE: ConsumableItem = ConsumableItem().named("ugc_consumable", LegacyCreativeTabs.TACTICAL)
     internal val GUN_MOB_EGG: GunMobSpawnEggItem = GunMobSpawnEggItem().named("gun_mob_spawn_egg", LegacyCreativeTabs.TACTICAL)
     internal val GUN_MOB_ELITE_EGG: GunMobSpawnEggItem = GunMobSpawnEggItem(elite = true).named("gun_mob_elite_spawn_egg", LegacyCreativeTabs.TACTICAL)
     internal val QUARTERMASTER_EGG: QuartermasterSpawnEggItem = QuartermasterSpawnEggItem().named("quartermaster_spawn_egg", LegacyCreativeTabs.TACTICAL)
@@ -102,6 +108,9 @@ internal object LegacyItems {
         DRONE_MILITARY,
         FPV_DRONE,
         GRENADE,
+        UGC_MELEE,
+        UGC_THROWABLE,
+        UGC_CONSUMABLE,
         GUN_MOB_EGG,
         GUN_MOB_ELITE_EGG,
         QUARTERMASTER_EGG,
