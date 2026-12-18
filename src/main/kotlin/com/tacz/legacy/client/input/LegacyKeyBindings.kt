@@ -20,6 +20,7 @@ internal object LegacyKeyBindings {
     internal val REFIT: KeyBinding = KeyBinding("key.tacz.refit.desc", KeyConflictContext.IN_GAME, Keyboard.KEY_Z, CATEGORY)
     internal val ZOOM_SWITCH: KeyBinding = KeyBinding("key.tacz.zoom_switch.desc", KeyConflictContext.IN_GAME, Keyboard.KEY_N, CATEGORY)
     internal val FPV_RETURN: KeyBinding = KeyBinding("key.tacz.fpv_return.desc", KeyConflictContext.IN_GAME, Keyboard.KEY_B, CATEGORY)
+    internal val OPEN_SETTINGS: KeyBinding = KeyBinding("key.tacz.open_settings.desc", KeyConflictContext.IN_GAME, Keyboard.KEY_K, CATEGORY)
 
     private var registered: Boolean = false
 
@@ -38,5 +39,6 @@ internal object LegacyKeyBindings {
         ClientRegistry.registerKeyBinding(REFIT)
         ClientRegistry.registerKeyBinding(ZOOM_SWITCH)
         ClientRegistry.registerKeyBinding(FPV_RETURN)
+        ClientRegistry.registerKeyBinding(OPEN_SETTINGS)
     }
 }

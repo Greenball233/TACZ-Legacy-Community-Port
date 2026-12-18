@@ -243,6 +243,25 @@ internal object LegacyConfigManager {
 
     internal fun getModConfigDirectory(): File? = modConfigDirectory
 
+    /**
+     * 把单个客户端配置项回写 tacz-client.cfg 并落盘。
+     *
+     * 供游戏内设置界面调用：界面先经条目访问器更新 data class（即时生效），再走这里持久化。
+     * 仅处理客户端配置；common / server 项不进设置界面。
+     */
+    internal fun writeClientEntry(cfgGroup: String, key: String, value: Any): Unit {
+        val cfg = clientConfig ?: return
+        when (value) {
+            is Boolean -> cfg.get(cfgGroup, key, false).set(value)
+            is Int -> cfg.get(cfgGroup, key, 0).set(value)
+            is Float -> cfg.get(cfgGroup, key, 0.0).set(value.toDouble())
+            is Double -> cfg.get(cfgGroup, key, 0.0).set(value)
+            is String -> cfg.get(cfgGroup, key, "").set(value)
+            else -> return
+        }
+        cfg.save()
+    }
+
     internal fun getGameDirectory(): File? = gameDirectory
 
     @JvmStatic

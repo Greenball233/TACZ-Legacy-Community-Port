@@ -61,6 +61,58 @@ config.tacz.client.zoom.screen_distance_coefficient=Screen Distance Coefficient
 config.tacz.client.zoom.screen_distance_coefficient.desc=Screen distance coefficient for zoom, using MDV standard, default is MDV133
 config.tacz.client.zoom.zoom_sensitivity_base_multiplier=Zoom Sensitivity Base Multiplier
 config.tacz.client.zoom.zoom_sensitivity_base_multiplier.desc=Zoom sensitivity is multiplied by this factor
+
+# Settings screen category tabs
+config.tacz.client.tab.key=Controls
+config.tacz.client.tab.render=Render
+config.tacz.client.tab.zoom=Zoom
+config.tacz.client.tab.hud_feed=HUD Feed
+config.tacz.client.tab.particle=Particles
+config.tacz.client.tab.scope=Scope
+
+# Client config entries (in-game settings)
+config.tacz.client.render.auto_select_gun_smith_table_filter=Auto-select Gunsmith Filter
+config.tacz.client.render.auto_select_gun_smith_table_filter.desc=Auto-select the filter group of the held gun when opening the gunsmith table
+config.tacz.client.render.kill_feed_pvp_kill=Kill Player Feed
+config.tacz.client.render.kill_feed_pvp_kill.desc=Show a feed message when you kill a player
+config.tacz.client.render.kill_feed_pvp_killed=Killed by Player Feed
+config.tacz.client.render.kill_feed_pvp_killed.desc=Show a feed message when killed by a player
+config.tacz.client.render.kill_feed_boss_kill=Boss Kill Feed
+config.tacz.client.render.kill_feed_boss_kill.desc=Show a feed message when you kill a boss
+config.tacz.client.render.kill_feed_multi_kill=Multi-kill Feed
+config.tacz.client.render.kill_feed_multi_kill.desc=Show a multi-kill message for consecutive kills in a short time
+config.tacz.client.render.kill_feed_killed_by_mob=Killed by Mob Feed
+config.tacz.client.render.kill_feed_killed_by_mob.desc=Show a feed message when killed by a mob
+config.tacz.client.render.gun_hurt_bob_multiplier=Hurt Bob Strength
+config.tacz.client.render.gun_hurt_bob_multiplier.desc=Camera bob multiplier when hurt while holding a gun; 0 disables it
+config.tacz.client.render.enable_camera_recoil=Camera Recoil
+config.tacz.client.render.enable_camera_recoil.desc=Camera kicks back when firing
+config.tacz.client.render.enable_ocular_inflate=Scope Lens Inflate
+config.tacz.client.render.enable_ocular_inflate.desc=Compensate lens field of view when zooming
+config.tacz.client.render.ocular_inflate=Scope Inflate Amount
+config.tacz.client.render.ocular_inflate.desc=Strength of the lens field-of-view inflation
+config.tacz.client.render.vbo_debug_overlay=VBO Debug Overlay
+config.tacz.client.render.vbo_debug_overlay.desc=Show VBO cache debug info (developer)
+config.tacz.client.render.render_muzzle_smoke=Muzzle Smoke
+config.tacz.client.render.render_muzzle_smoke.desc=Render muzzle smoke particles when firing
+config.tacz.client.render.hit_particle_enable=Hit Particles
+config.tacz.client.render.hit_particle_enable.desc=Show hit particles when hitting a target
+config.tacz.client.render.hit_extra_particle_enable=Hit Extra Particles
+config.tacz.client.render.hit_extra_particle_enable.desc=Show extra debris particles on hit
+config.tacz.client.render.hit_particle_max_distance=Hit Particle Max Distance
+config.tacz.client.render.hit_particle_max_distance.desc=Max distance (blocks) for hit particles
+config.tacz.client.render.experimental_scope_lens=Experimental Scope Lens
+config.tacz.client.render.experimental_scope_lens.desc=Enable the experimental scope lens render pipeline
+config.tacz.client.render.scope_thermal_enable=Scope Thermal Mask
+config.tacz.client.render.scope_thermal_enable.desc=Enable the scope heat-source thermal mask
+config.tacz.client.render.scope_render_mode=Scope Render Mode
+config.tacz.client.render.scope_render_mode.desc=Lens render mode: auto / full / compat / off
+
+gui.tacz.settings.title=TACZ Mod Settings
+gui.tacz.settings.on=On
+gui.tacz.settings.off=Off
+key.tacz.open_settings.desc=Open Mod Settings
+
 config.tacz.common.ammo=Ammo
 config.tacz.common.ammo.destroy_glass=Destroy Glass
 config.tacz.common.ammo.destroy_glass.desc=Whether a ammo can break the glass

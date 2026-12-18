@@ -12,6 +12,7 @@ import com.tacz.legacy.client.animation.statemachine.GunAnimationConstant
 import com.tacz.legacy.client.compat.playeranimator.PlayerAnimatorCompat
 import com.tacz.legacy.client.fpv.FpvController
 import com.tacz.legacy.client.gui.GunRefitScreen
+import com.tacz.legacy.client.gui.SettingsScreen
 import com.tacz.legacy.client.input.LegacyInputExtraCheck
 import com.tacz.legacy.client.input.LegacyKeyBindings
 import com.tacz.legacy.client.sound.TACZClientGunSoundCoordinator
@@ -64,6 +65,7 @@ internal object LegacyClientPlayerGunBridge {
 
         syncHeldGun(player, operator)
         processRefitInput(mc, player)
+        processSettingsInput(mc)
 
         val inGame = LegacyInputExtraCheck.isInGame() && !player.isSpectator
         if (!inGame) {
@@ -270,6 +272,16 @@ internal object LegacyClientPlayerGunBridge {
                 continue
             }
             mc.displayGuiScreen(GunRefitScreen())
+        }
+    }
+
+    private fun processSettingsInput(mc: Minecraft) {
+        while (LegacyKeyBindings.OPEN_SETTINGS.isPressed) {
+            when (mc.currentScreen) {
+                is SettingsScreen -> mc.displayGuiScreen(null)
+                null -> mc.displayGuiScreen(SettingsScreen())
+                else -> continue
+            }
         }
     }
 

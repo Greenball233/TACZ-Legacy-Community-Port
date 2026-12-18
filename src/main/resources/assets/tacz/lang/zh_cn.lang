@@ -61,6 +61,58 @@ config.tacz.client.zoom.screen_distance_coefficient=荧幕距离系数
 config.tacz.client.zoom.screen_distance_coefficient.desc=开镜时的屏幕距离系数，采用 MDV 标准，默认 MDV133
 config.tacz.client.zoom.zoom_sensitivity_base_multiplier=开镜灵敏度基础乘数
 config.tacz.client.zoom.zoom_sensitivity_base_multiplier.desc=开镜灵敏度最终会乘上这个系数
+
+# 设置屏分组标题
+config.tacz.client.tab.key=按键
+config.tacz.client.tab.render=渲染
+config.tacz.client.tab.zoom=缩放
+config.tacz.client.tab.hud_feed=HUD 播报
+config.tacz.client.tab.particle=粒子
+config.tacz.client.tab.scope=瞄具
+
+# 客户端配置项（设置界面）
+config.tacz.client.render.auto_select_gun_smith_table_filter=自动选中枪匠台筛选
+config.tacz.client.render.auto_select_gun_smith_table_filter.desc=打开枪匠台时自动选中当前枪所属的筛选分组
+config.tacz.client.render.kill_feed_pvp_kill=击杀玩家播报
+config.tacz.client.render.kill_feed_pvp_kill.desc=击杀玩家时显示击杀播报
+config.tacz.client.render.kill_feed_pvp_killed=被玩家击杀播报
+config.tacz.client.render.kill_feed_pvp_killed.desc=被玩家击杀时显示击杀播报
+config.tacz.client.render.kill_feed_boss_kill=击杀 Boss 播报
+config.tacz.client.render.kill_feed_boss_kill.desc=击杀 Boss 时显示击杀播报
+config.tacz.client.render.kill_feed_multi_kill=多杀播报
+config.tacz.client.render.kill_feed_multi_kill.desc=短时间内连续击杀时显示多杀播报
+config.tacz.client.render.kill_feed_killed_by_mob=被怪物击杀播报
+config.tacz.client.render.kill_feed_killed_by_mob.desc=被怪物击杀时显示击杀播报
+config.tacz.client.render.gun_hurt_bob_multiplier=受伤视角晃动强度
+config.tacz.client.render.gun_hurt_bob_multiplier.desc=持枪受击时的视角晃动倍率，0 为关闭
+config.tacz.client.render.enable_camera_recoil=视角后坐力
+config.tacz.client.render.enable_camera_recoil.desc=开火时镜头随之后坐
+config.tacz.client.render.enable_ocular_inflate=瞄具镜片放大
+config.tacz.client.render.enable_ocular_inflate.desc=开镜时镜片视野放大补偿
+config.tacz.client.render.ocular_inflate=瞄具放大倍率
+config.tacz.client.render.ocular_inflate.desc=镜片视野放大的强度
+config.tacz.client.render.vbo_debug_overlay=VBO 调试覆盖层
+config.tacz.client.render.vbo_debug_overlay.desc=显示 VBO 缓存调试信息（开发用）
+config.tacz.client.render.render_muzzle_smoke=枪口烟
+config.tacz.client.render.render_muzzle_smoke.desc=枪口开火时渲染枪烟粒子
+config.tacz.client.render.hit_particle_enable=命中粒子
+config.tacz.client.render.hit_particle_enable.desc=命中目标时显示命中粒子
+config.tacz.client.render.hit_extra_particle_enable=命中附加粒子
+config.tacz.client.render.hit_extra_particle_enable.desc=命中时显示额外碎屑粒子
+config.tacz.client.render.hit_particle_max_distance=命中粒子最远距离
+config.tacz.client.render.hit_particle_max_distance.desc=命中粒子可见的最大距离（格）
+config.tacz.client.render.experimental_scope_lens=实验瞄镜渲染
+config.tacz.client.render.experimental_scope_lens.desc=启用实验性瞄具镜片渲染管线
+config.tacz.client.render.scope_thermal_enable=瞄具热源遮罩
+config.tacz.client.render.scope_thermal_enable.desc=启用瞄具热源热成像遮罩
+config.tacz.client.render.scope_render_mode=瞄具渲染模式
+config.tacz.client.render.scope_render_mode.desc=镜片渲染模式：自动 / 全分辨率 / 兼容 / 关闭
+
+gui.tacz.settings.title=TACZ 模组设置
+gui.tacz.settings.on=开
+gui.tacz.settings.off=关
+key.tacz.open_settings.desc=打开模组设置
+
 config.tacz.common.ammo=弹药
 config.tacz.common.ammo.destroy_glass=破坏玻璃
 config.tacz.common.ammo.destroy_glass.desc=子弹能否击碎玻璃（玻璃碎裂后不掉落）
