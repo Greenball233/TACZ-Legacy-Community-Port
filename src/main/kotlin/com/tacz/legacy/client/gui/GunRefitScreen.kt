@@ -867,20 +867,28 @@ internal class GunRefitScreen : GuiScreen() {
 	private fun buildStatRows(current: ComputedStats, preview: ComputedStats): List<StatRow> {
 		return listOf(
 			statRow("gui.tacz.gun_refit.property_diagrams.ammo_capacity", current.ammoCapacity, preview.ammoCapacity, false, "", 100f),
-			statRow("gui.tacz.gun_refit.property_diagrams.sprint_time", current.sprintTime, preview.sprintTime, true, "s", 1.0f),
-			statRow("gui.tacz.gun_refit.property_diagrams.ads", current.adsTime, preview.adsTime, true, "s", 1.0f),
-			statRow("gui.tacz.gun_refit.property_diagrams.rpm", current.rpm, preview.rpm, false, "", 1400f),
-			statRow("gui.tacz.gun_refit.property_diagrams.damage", current.damage, preview.damage, false, "", 30f),
-			statRow("gui.tacz.gun_refit.property_diagrams.ammo_speed", current.ammoSpeed, preview.ammoSpeed, false, "m/s", 1000f),
+			statRow("gui.tacz.gun_refit.property_diagrams.sprint_time", current.sprintTime, preview.sprintTime, true, "s", 0.5f),
+			statRow("gui.tacz.gun_refit.property_diagrams.ads", current.adsTime, preview.adsTime, true, "s", 0.5f),
+			statRow("gui.tacz.gun_refit.property_diagrams.ammo_speed", current.ammoSpeed, preview.ammoSpeed, false, "m/s", 600f),
 			statRow("gui.tacz.gun_refit.property_diagrams.armor_ignore", current.armorIgnorePercent, preview.armorIgnorePercent, false, "%", 100f),
-			statRow("gui.tacz.gun_refit.property_diagrams.head_shot", current.headShotMultiplier, preview.headShotMultiplier, false, "x", 4f),
+			statRow("gui.tacz.gun_refit.property_diagrams.damage", current.damage, preview.damage, false, "", 50f),
+			statRow("gui.tacz.gun_refit.property_diagrams.effective_range", displayRange(current.effectiveRange), displayRange(preview.effectiveRange), false, "m", 100f),
+			statRow("gui.tacz.gun_refit.property_diagrams.head_shot", current.headShotMultiplier, preview.headShotMultiplier, false, "x", 5f),
 			statRow("gui.tacz.gun_refit.property_diagrams.hipfire_inaccuracy", current.hipfireInaccuracy, preview.hipfireInaccuracy, true, "", 10f),
+			statRow("gui.tacz.gun_refit.property_diagrams.sneak_inaccuracy", current.sneakInaccuracy, preview.sneakInaccuracy, true, "", 10f),
+			statRow("gui.tacz.gun_refit.property_diagrams.lie_inaccuracy", current.lieInaccuracy, preview.lieInaccuracy, true, "", 10f),
 			statRow("gui.tacz.gun_refit.property_diagrams.aim_inaccuracy", current.aimInaccuracy, preview.aimInaccuracy, true, "", 4f),
-			statRow("gui.tacz.gun_refit.property_diagrams.pitch", current.recoilPitch, preview.recoilPitch, true, "", 2f),
-			statRow("gui.tacz.gun_refit.property_diagrams.yaw", current.recoilYaw, preview.recoilYaw, true, "", 2f),
-			statRow("gui.tacz.gun_refit.property_diagrams.weight", current.weight, preview.weight, true, "", 12f),
+			statRow("gui.tacz.gun_refit.property_diagrams.knockback", current.knockback, preview.knockback, false, "", 1f),
+			statRow("gui.tacz.gun_refit.property_diagrams.pierce", current.pierce, preview.pierce, false, "", 5f),
+			statRow("gui.tacz.gun_refit.property_diagrams.pitch", current.recoilPitch, preview.recoilPitch, true, "", 5f),
+			statRow("gui.tacz.gun_refit.property_diagrams.yaw", current.recoilYaw, preview.recoilYaw, true, "", 5f),
+			statRow("gui.tacz.gun_refit.property_diagrams.rpm", current.rpm, preview.rpm, false, "", 1200f),
+			statRow("gui.tacz.gun_refit.property_diagrams.weight", current.weight, preview.weight, true, "", 20f),
 		)
 	}
+
+	private fun displayRange(value: Float): Float =
+		if (value >= EFFECTIVE_RANGE_UNSET) EFFECTIVE_RANGE_DISPLAY_CAP else value
 
 	private fun statRow(labelKey: String, base: Float, current: Float, lowerIsBetter: Boolean, unit: String, floorMax: Float): StatRow {
 		return StatRow(
@@ -970,9 +978,14 @@ internal class GunRefitScreen : GuiScreen() {
 		appendDeltaLine(lines, I18n.format("gui.tacz.gun_refit.property_diagrams.damage"), currentStats.damage, previewStats.damage, "")
 		appendDeltaLine(lines, I18n.format("gui.tacz.gun_refit.property_diagrams.ammo_speed"), currentStats.ammoSpeed, previewStats.ammoSpeed, "m/s")
 		appendDeltaLine(lines, I18n.format("gui.tacz.gun_refit.property_diagrams.armor_ignore"), currentStats.armorIgnorePercent, previewStats.armorIgnorePercent, "%")
+		appendDeltaLine(lines, I18n.format("gui.tacz.gun_refit.property_diagrams.effective_range"), displayRange(currentStats.effectiveRange), displayRange(previewStats.effectiveRange), "m")
 		appendDeltaLine(lines, I18n.format("gui.tacz.gun_refit.property_diagrams.head_shot"), currentStats.headShotMultiplier, previewStats.headShotMultiplier, "x")
 		appendDeltaLine(lines, I18n.format("gui.tacz.gun_refit.property_diagrams.hipfire_inaccuracy"), currentStats.hipfireInaccuracy, previewStats.hipfireInaccuracy, "", lowerIsBetter = true)
+		appendDeltaLine(lines, I18n.format("gui.tacz.gun_refit.property_diagrams.sneak_inaccuracy"), currentStats.sneakInaccuracy, previewStats.sneakInaccuracy, "", lowerIsBetter = true)
+		appendDeltaLine(lines, I18n.format("gui.tacz.gun_refit.property_diagrams.lie_inaccuracy"), currentStats.lieInaccuracy, previewStats.lieInaccuracy, "", lowerIsBetter = true)
 		appendDeltaLine(lines, I18n.format("gui.tacz.gun_refit.property_diagrams.aim_inaccuracy"), currentStats.aimInaccuracy, previewStats.aimInaccuracy, "", lowerIsBetter = true)
+		appendDeltaLine(lines, I18n.format("gui.tacz.gun_refit.property_diagrams.knockback"), currentStats.knockback, previewStats.knockback, "")
+		appendDeltaLine(lines, I18n.format("gui.tacz.gun_refit.property_diagrams.pierce"), currentStats.pierce, previewStats.pierce, "")
 		appendDeltaLine(lines, I18n.format("gui.tacz.gun_refit.property_diagrams.pitch"), currentStats.recoilPitch, previewStats.recoilPitch, "", lowerIsBetter = true)
 		appendDeltaLine(lines, I18n.format("gui.tacz.gun_refit.property_diagrams.yaw"), currentStats.recoilYaw, previewStats.recoilYaw, "", lowerIsBetter = true)
 		appendDeltaLine(lines, I18n.format("gui.tacz.gun_refit.property_diagrams.weight"), currentStats.weight, previewStats.weight, "", lowerIsBetter = true)
@@ -1117,6 +1130,9 @@ internal class GunRefitScreen : GuiScreen() {
 		val armorIgnoreModifiers = collectNumericModifiers(snapshot, attachmentIds, "armor_ignore", exclusiveMap)
 		val headShotModifiers = collectNumericModifiers(snapshot, attachmentIds, "head_shot", exclusiveMap)
 		val weightModifiers = collectNumericModifiers(snapshot, attachmentIds, "weight_modifier", exclusiveMap)
+		val knockbackModifiers = collectNumericModifiers(snapshot, attachmentIds, "knockback", exclusiveMap)
+		val pierceModifiers = collectNumericModifiers(snapshot, attachmentIds, "pierce", exclusiveMap)
+		val effectiveRangeModifiers = collectNumericModifiers(snapshot, attachmentIds, "effective_range", exclusiveMap)
 		val inaccuracyModifiers = collectInaccuracyModifiers(snapshot, attachmentIds, exclusiveMap)
 		val recoilModifiers = collectRecoilModifiers(snapshot, attachmentIds, exclusiveMap)
 		val inaccuracyDefaults = parseInaccuracyDefaults(gunEntry.data.raw, adjust)
@@ -1129,6 +1145,9 @@ internal class GunRefitScreen : GuiScreen() {
 		val armorIgnoreBase = (gunData.bulletData.extraDamageData?.armorIgnore ?: 0f) + adjust.armorIgnore
 		val headShotBase = (gunData.bulletData.extraDamageData?.headShotMultiplier ?: 1.0f) + adjust.headShot
 		val rpmBase = (gunData.roundsPerMinute + adjust.rpm).coerceAtLeast(0)
+		val knockbackBase = gunData.bulletData.knockback + adjust.knockback
+		val pierceBase = gunData.bulletData.pierce.toFloat()
+		val effectiveRangeBase = gunData.bulletData.extraDamageData?.damageAdjust?.firstOrNull()?.distance ?: EFFECTIVE_RANGE_UNSET
 
 		return ComputedStats(
 			fireMode = fireMode,
@@ -1141,7 +1160,12 @@ internal class GunRefitScreen : GuiScreen() {
 			armorIgnorePercent = (TACZAttachmentModifierRegistry.evalNumeric(armorIgnoreModifiers, armorIgnoreBase.toDouble()).toFloat() * 100.0f).coerceAtLeast(0f),
 			headShotMultiplier = TACZAttachmentModifierRegistry.evalNumeric(headShotModifiers, headShotBase.toDouble()).toFloat().coerceAtLeast(0f),
 			hipfireInaccuracy = (finalInaccuracy["stand"] ?: 0f).coerceAtLeast(0f),
+			sneakInaccuracy = (finalInaccuracy["sneak"] ?: 0f).coerceAtLeast(0f),
+			lieInaccuracy = (finalInaccuracy["lie"] ?: 0f).coerceAtLeast(0f),
 			aimInaccuracy = (finalInaccuracy["aim"] ?: 0f).coerceAtLeast(0f),
+			knockback = TACZAttachmentModifierRegistry.evalNumeric(knockbackModifiers, knockbackBase.toDouble()).toFloat().coerceAtLeast(0f),
+			pierce = TACZAttachmentModifierRegistry.evalNumeric(pierceModifiers, pierceBase.toDouble()).toFloat().coerceAtLeast(0f),
+			effectiveRange = TACZAttachmentModifierRegistry.evalNumeric(effectiveRangeModifiers, effectiveRangeBase.toDouble()).toFloat().coerceAtLeast(0f),
 			recoilPitch = recoilCache.left().eval(recoilDefaults.first.toDouble()).toFloat().coerceAtLeast(0f),
 			recoilYaw = recoilCache.right().eval(recoilDefaults.second.toDouble()).toFloat().coerceAtLeast(0f),
 			weight = TACZAttachmentModifierRegistry.evalNumeric(weightModifiers, gunEntry.data.weight.toDouble()).toFloat().coerceAtLeast(0f),
@@ -1202,6 +1226,7 @@ internal class GunRefitScreen : GuiScreen() {
 			headShot = adjustObject.floatValue("head_shot_multiplier"),
 			aimInaccuracy = adjustObject.floatValue("aim_inaccuracy"),
 			otherInaccuracy = adjustObject.floatValue("other_inaccuracy"),
+			knockback = adjustObject.floatValue("knockback"),
 		)
 	}
 
@@ -1455,6 +1480,7 @@ internal class GunRefitScreen : GuiScreen() {
 		val headShot: Float = 0f,
 		val aimInaccuracy: Float = 0f,
 		val otherInaccuracy: Float = 0f,
+		val knockback: Float = 0f,
 	)
 
 	private data class ComputedStats(
@@ -1468,7 +1494,12 @@ internal class GunRefitScreen : GuiScreen() {
 		val armorIgnorePercent: Float,
 		val headShotMultiplier: Float,
 		val hipfireInaccuracy: Float,
+		val sneakInaccuracy: Float,
+		val lieInaccuracy: Float,
 		val aimInaccuracy: Float,
+		val knockback: Float,
+		val pierce: Float,
+		val effectiveRange: Float,
 		val recoilPitch: Float,
 		val recoilYaw: Float,
 		val weight: Float,
@@ -1735,6 +1766,9 @@ internal class GunRefitScreen : GuiScreen() {
 		private const val BUTTON_INVENTORY_BASE: Int = 2000
 		private const val BUTTON_VARIANT_BASE: Int = 4000
 		private const val BUTTON_ADAPTER_BASE: Int = 5000
+
+		private const val EFFECTIVE_RANGE_UNSET: Float = 1.0E9f
+		private const val EFFECTIVE_RANGE_DISPLAY_CAP: Float = 999f
 
 		private const val CANDIDATES_PER_PAGE: Int = 8
 		private const val SLOT_SIZE: Int = 18
