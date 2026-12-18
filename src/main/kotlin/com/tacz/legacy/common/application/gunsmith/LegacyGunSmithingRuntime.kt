@@ -2,6 +2,7 @@ package com.tacz.legacy.common.application.gunsmith
 
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
+import com.google.gson.JsonSyntaxException
 import com.tacz.legacy.TACZLegacy
 import com.tacz.legacy.api.DefaultAssets
 import com.tacz.legacy.api.item.IAttachment
@@ -245,15 +246,20 @@ internal object LegacyGunSmithingRuntime {
         val itemId = JsonUtils.getString(obj, "item", "")
         if (itemId.isBlank()) return null
         val item = Item.getByNameOrId(itemId) ?: return null
-        val stack = ItemStack(item, 1)
+        val stack = ItemStack(item, 1, JsonUtils.getInt(obj, "data", 0))
         applyExtraNbt(stack, obj.get("nbt"))
         return stack
     }
 
     private fun parseIngredient(element: JsonElement, context: JsonContext): Ingredient {
         if (element.isJsonArray) {
-            val merged = element.asJsonArray.flatMap { child -> parseIngredient(child, context).matchingStacks.map(ItemStack::copy) }
-            return if (merged.isEmpty()) Ingredient.EMPTY else Ingredient.fromStacks(*merged.toTypedArray())
+            val children = element.asJsonArray
+                .mapNotNull { child -> parseIngredient(child, context).takeUnless { it === Ingredient.EMPTY } }
+            return when (children.size) {
+                0 -> Ingredient.EMPTY
+                1 -> children[0]
+                else -> AnyIngredient(children)
+            }
         }
         if (!element.isJsonObject) {
             return CraftingHelper.getIngredient(element, context)
@@ -263,7 +269,36 @@ internal object LegacyGunSmithingRuntime {
             val tagId = JsonUtils.getString(obj, "tag")
             return ingredientFromTag(tagId)
         }
+        val ingredientType = JsonUtils.getString(obj, "type", "")
+        if (ingredientType == "forge:partial_nbt" || ingredientType == "tacz:partial_nbt") {
+            return parsePartialNbtIngredient(obj, context)
+        }
         return CraftingHelper.getIngredient(obj, context)
+    }
+
+    private fun parsePartialNbtIngredient(obj: JsonObject, context: JsonContext): Ingredient {
+        val rawItemId = JsonUtils.getString(obj, "item")
+        val itemId = if (rawItemId.contains(':')) {
+            ResourceLocation(rawItemId)
+        } else {
+            ResourceLocation(context.modId, rawItemId)
+        }
+        val item = ForgeRegistries.ITEMS.getValue(itemId)
+            ?: throw JsonSyntaxException("Unknown item '$rawItemId'")
+        val meta = JsonUtils.getInt(obj, "data", 0)
+        val sampleStack = ItemStack(item, 1, meta)
+        val nbtElement = obj.get("nbt")
+        val requiredTag = when {
+            nbtElement == null || nbtElement.isJsonNull -> null
+            else -> parseCompoundTag(nbtElement)
+                ?: throw JsonSyntaxException("Invalid partial_nbt for item '$rawItemId'")
+        }
+        if (requiredTag != null) {
+            val previewTag = NBTTagCompound()
+            previewTag.merge(requiredTag)
+            sampleStack.tagCompound = previewTag
+        }
+        return PartialNbtIngredient(sampleStack, requiredTag)
     }
 
     private fun ingredientFromTag(tagId: String): Ingredient {
