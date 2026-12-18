@@ -34,6 +34,7 @@ import com.tacz.legacy.client.resource.pojo.display.gun.AdsFov
 import com.tacz.legacy.client.resource.pojo.display.gun.AdsPath
 import com.tacz.legacy.client.resource.pojo.display.gun.DefaultAnimationType
 import com.tacz.legacy.client.resource.pojo.display.gun.GunDisplay
+import com.tacz.legacy.client.model.bedrock.BedrockModel
 import com.tacz.legacy.client.resource.pojo.model.BedrockModelPOJO
 import com.tacz.legacy.client.resource.pojo.model.BedrockVersion
 import com.tacz.legacy.client.resource.pojo.model.CubesItem
@@ -112,6 +113,9 @@ internal object TACZClientAssetManager {
     data class ModelData(val pojo: BedrockModelPOJO, val version: BedrockVersion)
     private val models = LinkedHashMap<ResourceLocation, ModelData?>()
 
+    /** Cached static bedrock model built from [models]; reused by GUI previews so a model is not reconstructed every frame. Null result is cached too. */
+    private val staticBlockModels = LinkedHashMap<ResourceLocation, BedrockModel?>()
+
     data class ShellRenderAsset(val model: BedrockAmmoModel, val textureLocation: ResourceLocation)
 
     /** Texture ResourceLocations registered with the TextureManager, keyed by pack texture path. */
@@ -188,6 +192,20 @@ internal object TACZClientAssetManager {
     }
     fun getTextureLocation(id: ResourceLocation): ResourceLocation? = textures[id]
     fun getGuiSlotTextureLocation(id: ResourceLocation): ResourceLocation? = guiSlotTextures[id]
+
+    /**
+     * Lazily build and cache a static [BedrockModel] for GUI previews. Reuses the parsed
+     * [ModelData] from [getModel]; a missing/invalid model returns null and that null is
+     * cached so the model is not reconstructed or reparsed every frame.
+     */
+    fun getStaticBlockModel(id: ResourceLocation): BedrockModel? {
+        staticBlockModels[id]?.let { return it }
+        if (staticBlockModels.containsKey(id)) return null
+        val modelData = getModel(id)
+        val model = if (modelData != null) BedrockModel(modelData.pojo, modelData.version) else null
+        staticBlockModels[id] = model
+        return model
+    }
     fun getAnimationFile(id: ResourceLocation): BedrockAnimationFile? = animations[id]
     fun getGltfAnimation(id: ResourceLocation): GltfAnimationData? = gltfAnimations[id]
 
@@ -466,6 +484,7 @@ internal object TACZClientAssetManager {
         attachmentDisplays.clear()
         blockDisplays.clear()
         models.clear()
+        staticBlockModels.clear()
         textures.clear()
         guiSlotTextures.clear()
         animations.clear()

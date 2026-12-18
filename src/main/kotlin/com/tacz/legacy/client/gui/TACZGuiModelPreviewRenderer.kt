@@ -1,11 +1,13 @@
 package com.tacz.legacy.client.gui
 
+import com.tacz.legacy.TACZLegacy
 import com.tacz.legacy.api.item.IAttachment
 import com.tacz.legacy.api.item.IAmmo
 import com.tacz.legacy.api.item.IGun
 import com.tacz.legacy.api.item.attachment.AttachmentType
 import com.tacz.legacy.client.event.FirstPersonRenderMatrices
 import com.tacz.legacy.client.model.BedrockAnimatedModel
+import com.tacz.legacy.client.model.BedrockAttachmentModel
 import com.tacz.legacy.client.model.BedrockGunModel
 import com.tacz.legacy.client.model.bedrock.BedrockModel
 import com.tacz.legacy.client.model.functional.BeamRenderer
@@ -67,11 +69,19 @@ internal object TACZGuiPreviewResolver {
 
 internal object TACZGuiModelPreviewRenderer {
     private data class ResolvedPreviewModel(
+        val modelId: ResourceLocation,
         val modelData: TACZClientAssetManager.ModelData,
         val textureLocation: ResourceLocation,
-        val scaleMultiplier: Float,
+        val scaleMultiplier: Vector3f,
         val verticalOffset: Float,
+        val attachmentModel: BedrockAttachmentModel? = null,
     )
+
+    /** 模型几何中心（基岩版像素坐标），按 ModelData 缓存。 */
+    private val modelCenters = java.util.WeakHashMap<TACZClientAssetManager.ModelData, FloatArray?>()
+
+    /** 预览解析失败原因去重上报，避免每帧刷屏。 */
+    private val debugReported = HashSet<String>()
 
     fun renderStackPreview(
         stack: ItemStack,
@@ -85,18 +95,17 @@ internal object TACZGuiModelPreviewRenderer {
         if (stack.isEmpty || scale <= 0.0f) {
             return false
         }
-        val target = TACZGuiPreviewResolver.resolve(stack) ?: return false
+        val target = TACZGuiPreviewResolver.resolve(stack) ?: return debugFail(null, "resolve ${stack.item.registryName}")
         if (target.kind == TACZGuiPreviewResolver.PreviewKind.GUN && renderGunStackPreview(stack, target.displayId, centerX, centerY, scale, yaw, pitch, refitAttachmentType)) {
             return true
         }
         val resolved = when (target.kind) {
             TACZGuiPreviewResolver.PreviewKind.GUN -> resolveGun(target.displayId)
-            TACZGuiPreviewResolver.PreviewKind.ATTACHMENT -> resolveAttachment(target.displayId)
+            TACZGuiPreviewResolver.PreviewKind.ATTACHMENT -> resolveAttachment(stack, target.displayId)
             TACZGuiPreviewResolver.PreviewKind.AMMO -> resolveAmmo(target.displayId)
             TACZGuiPreviewResolver.PreviewKind.BLOCK -> resolveBlock(target.displayId)
         } ?: return false
-        renderModel(resolved, centerX, centerY, scale, yaw, pitch)
-        return true
+        return renderModel(stack, resolved, centerX, centerY, scale, yaw, pitch)
     }
 
     private fun renderGunStackPreview(
@@ -122,12 +131,27 @@ internal object TACZGuiModelPreviewRenderer {
         GlStateManager.pushMatrix()
         GlStateManager.color(1.0f, 1.0f, 1.0f, 1.0f)
         GlStateManager.translate(centerX, centerY, 300.0f)
-        GlStateManager.scale(scale * scaleMultiplier, scale * scaleMultiplier, scale * scaleMultiplier)
+        GlStateManager.scale(scale * scaleMultiplier.x, scale * scaleMultiplier.y, scale * scaleMultiplier.z)
         GlStateManager.rotate(180.0f, 0.0f, 0.0f, 1.0f)
         GlStateManager.rotate(yaw, 0.0f, 1.0f, 0.0f)
         GlStateManager.rotate(pitch, 1.0f, 0.0f, 0.0f)
-        applyPreviewViewMatrix(model, refitAttachmentType)
-        GlStateManager.translate(0.0f, 1.8f, 0.0f)
+        // 工作台预览（不对准某个配件槽位）时按枪模型几何中心居中，不套用改装界面视角矩阵；
+        // 保留配件槽位时继续走 applyPreviewViewMatrix。
+        val gunCenter = if (refitAttachmentType == AttachmentType.NONE) {
+            display.modelLocation?.let(TACZClientAssetManager::getModel)?.let(::modelCenter)
+        } else {
+            null
+        }
+        if (gunCenter == null) {
+            applyPreviewViewMatrix(model, refitAttachmentType)
+        } else {
+            GlStateManager.rotate(GUN_PREVIEW_SIDE_YAW, 0.0f, 1.0f, 0.0f)
+        }
+        if (gunCenter != null) {
+            GlStateManager.translate(gunCenter[0] / 16.0f, 1.5f - gunCenter[1] / 16.0f, -gunCenter[2] / 16.0f)
+        } else {
+            GlStateManager.translate(0.0f, 1.8f, 0.0f)
+        }
         GlStateManager.scale(-1.0f, -1.0f, 1.0f)
 
         RenderHelper.enableGUIStandardItemLighting()
@@ -198,6 +222,7 @@ internal object TACZGuiModelPreviewRenderer {
         val modelData = TACZClientAssetManager.getModel(modelId) ?: return null
         val textureLocation = TACZClientAssetManager.getTextureLocation(textureId) ?: return null
         return ResolvedPreviewModel(
+            modelId = modelId,
             modelData = modelData,
             textureLocation = textureLocation,
             scaleMultiplier = transformScaleMultiplier(display.transform?.scale, 1.0f),
@@ -205,17 +230,23 @@ internal object TACZGuiModelPreviewRenderer {
         )
     }
 
-    private fun resolveAttachment(displayId: ResourceLocation): ResolvedPreviewModel? {
+    private fun resolveAttachment(stack: ItemStack, displayId: ResourceLocation): ResolvedPreviewModel? {
         val display: AttachmentDisplay = TACZClientAssetManager.getAttachmentDisplay(displayId) ?: return null
         val modelId = display.model ?: return null
         val textureId = display.texture ?: return null
         val modelData = TACZClientAssetManager.getModel(modelId) ?: return null
         val textureLocation = TACZClientAssetManager.getTextureLocation(textureId) ?: return null
+        // 优先取 ClientAttachmentIndex 的 BedrockAttachmentModel：其构造器隐藏 division 等光学节点，
+        // 否则回退裸 BedrockModel 时瞄具遮罩/十字分划会被当普通几何体渲染出来。
+        val attachmentId = (stack.item as? IAttachment)?.getAttachmentId(stack)
+        val attachmentModel = attachmentId?.let { TACZClientAssetManager.getAttachmentIndex(it)?.attachmentModel }
         return ResolvedPreviewModel(
+            modelId = modelId,
             modelData = modelData,
             textureLocation = textureLocation,
-            scaleMultiplier = 1.0f,
+            scaleMultiplier = Vector3f(1.0f, 1.0f, 1.0f),
             verticalOffset = 1.65f,
+            attachmentModel = attachmentModel,
         )
     }
 
@@ -226,6 +257,7 @@ internal object TACZGuiModelPreviewRenderer {
         val modelData = TACZClientAssetManager.getModel(modelId) ?: return null
         val textureLocation = TACZClientAssetManager.getTextureLocation(textureId) ?: return null
         return ResolvedPreviewModel(
+            modelId = modelId,
             modelData = modelData,
             textureLocation = textureLocation,
             scaleMultiplier = transformScaleMultiplier(display.transform?.scale, 0.95f),
@@ -240,33 +272,45 @@ internal object TACZGuiModelPreviewRenderer {
         val modelData = TACZClientAssetManager.getModel(modelId) ?: return null
         val textureLocation = TACZClientAssetManager.getTextureLocation(textureId) ?: return null
         return ResolvedPreviewModel(
+            modelId = modelId,
             modelData = modelData,
             textureLocation = textureLocation,
-            scaleMultiplier = 1.0f,
+            scaleMultiplier = Vector3f(1.0f, 1.0f, 1.0f),
             verticalOffset = 1.4f,
         )
     }
 
     private fun renderModel(
+        stack: ItemStack,
         resolved: ResolvedPreviewModel,
         centerX: Float,
         centerY: Float,
         scale: Float,
         yaw: Float,
         pitch: Float,
-    ) {
-        val model = BedrockModel(resolved.modelData.pojo, resolved.modelData.version)
+    ): Boolean {
+        // 附件优先用 BedrockAttachmentModel（隐藏 division 光学节点），否则取缓存的静态裸模型；
+        // 两者都取不到返回 false，调用方才会回退 2D 图标。
+        val model: BedrockModel = resolved.attachmentModel
+            ?: TACZClientAssetManager.getStaticBlockModel(resolved.modelId)
+            ?: return false
         val mc = Minecraft.getMinecraft()
         mc.textureManager.bindTexture(resolved.textureLocation)
 
         GlStateManager.pushMatrix()
         GlStateManager.color(1.0f, 1.0f, 1.0f, 1.0f)
         GlStateManager.translate(centerX, centerY, 300.0f)
-        GlStateManager.scale(scale * resolved.scaleMultiplier, scale * resolved.scaleMultiplier, scale * resolved.scaleMultiplier)
+        GlStateManager.scale(scale * resolved.scaleMultiplier.x, scale * resolved.scaleMultiplier.y, scale * resolved.scaleMultiplier.z)
         GlStateManager.rotate(180.0f, 0.0f, 0.0f, 1.0f)
         GlStateManager.rotate(yaw, 0.0f, 1.0f, 0.0f)
         GlStateManager.rotate(pitch, 1.0f, 0.0f, 0.0f)
-        GlStateManager.translate(0.0f, resolved.verticalOffset, 0.0f)
+        // 以模型几何包围盒中位数中心为旋转/显示中心，避免非 1x1 模型（工作台、高配件）偏移；取不到才回退固定偏移。
+        val center = modelCenter(resolved.modelData)
+        if (center != null) {
+            GlStateManager.translate(center[0] / 16.0f, 1.5f - center[1] / 16.0f, -center[2] / 16.0f)
+        } else {
+            GlStateManager.translate(0.0f, resolved.verticalOffset, 0.0f)
+        }
         GlStateManager.scale(-1.0f, -1.0f, 1.0f)
 
         RenderHelper.enableGUIStandardItemLighting()
@@ -281,9 +325,17 @@ internal object TACZGuiModelPreviewRenderer {
             GlStateManager.DestFactor.ZERO,
         )
 
-        model.render()
+        if (model is BedrockAttachmentModel) {
+            model.render(stack, null)
+        } else {
+            model.render()
+        }
         captureBloomIfSupported(resolved.textureLocation, model) {
-            model.renderBloom()
+            if (model is BedrockAttachmentModel) {
+                model.renderBloom(stack, null)
+            } else {
+                model.renderBloom()
+            }
         }
 
         GlStateManager.enableCull()
@@ -291,6 +343,7 @@ internal object TACZGuiModelPreviewRenderer {
         GlStateManager.disableRescaleNormal()
         RenderHelper.disableStandardItemLighting()
         GlStateManager.popMatrix()
+        return true
     }
 
     private fun captureBloomIfSupported(
@@ -314,12 +367,56 @@ internal object TACZGuiModelPreviewRenderer {
         }
     }
 
-    private fun transformScaleMultiplier(scale: TransformScale?, fallback: Float): Float {
-        val vector = scale?.fixed ?: scale?.thirdPerson ?: scale?.ground ?: return fallback
-        return averageScale(vector).coerceIn(0.35f, 2.25f)
+    private fun transformScaleMultiplier(scale: TransformScale?, fallback: Float): Vector3f {
+        val vector = scale?.fixed ?: scale?.thirdPerson ?: scale?.ground
+            ?: return Vector3f(fallback, fallback, fallback)
+        // 非有限值回退安全比例；其余逐轴保留作者比例，不做平均。
+        if (!vector.x.isFinite() || !vector.y.isFinite() || !vector.z.isFinite()) {
+            return Vector3f(fallback, fallback, fallback)
+        }
+        return Vector3f(vector.x, vector.y, vector.z)
     }
 
-    private fun averageScale(vector: Vector3f): Float = (vector.x + vector.y + vector.z) / 3.0f
+    /**
+     * 计算模型所有方块中心点的逐轴中位数（基岩版像素）作为预览居中基准。
+     * 中位数对远离主体的离群骨骼不敏感；左右对称模型（附件、方块）与包围盒中心等价。
+     */
+    private fun modelCenter(modelData: TACZClientAssetManager.ModelData): FloatArray? {
+        modelCenters[modelData]?.let { return it }
+        val bones = modelData.pojo.geometryModelNew?.bones ?: modelData.pojo.geometryModelLegacy?.bones
+        val xs = ArrayList<Float>()
+        val ys = ArrayList<Float>()
+        val zs = ArrayList<Float>()
+        bones.orEmpty().forEach { bone ->
+            bone.cubes.orEmpty().forEach { cube ->
+                val origin = cube.origin
+                val size = cube.size
+                if (origin != null && size != null && origin.size >= 3 && size.size >= 3) {
+                    xs.add(origin[0] + size[0] / 2.0f)
+                    ys.add(origin[1] + size[1] / 2.0f)
+                    zs.add(origin[2] + size[2] / 2.0f)
+                }
+            }
+        }
+        val center = if (xs.isEmpty()) null else floatArrayOf(median(xs), median(ys), median(zs))
+        modelCenters[modelData] = center
+        return center
+    }
 
+    private fun median(values: ArrayList<Float>): Float {
+        values.sort()
+        val size = values.size
+        if (size % 2 == 1) return values[size / 2]
+        return (values[size / 2 - 1] + values[size / 2]) / 2.0f
+    }
+
+    private fun debugFail(id: ResourceLocation?, reason: String): Boolean {
+        if (debugReported.add("$id/$reason")) {
+            TACZLegacy.logger.info("[PreviewDebug] gun preview failed id={} reason={}", id, reason)
+        }
+        return false
+    }
+
+    private const val GUN_PREVIEW_SIDE_YAW: Float = 90.0f
     private val MATRIX_BUFFER = BufferUtils.createFloatBuffer(16)
 }
