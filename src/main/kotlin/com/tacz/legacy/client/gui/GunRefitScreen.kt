@@ -1661,10 +1661,30 @@ internal class GunRefitScreen : GuiScreen() {
 				return
 			}
 			hovered = contains(mouseX, mouseY)
-			GlStateManager.color(1f, 1f, 1f, 1f)
 			mc.textureManager.bindTexture(TACZ_REFIT_UNLOAD_TEXTURE)
-			val u = if (hovered) 0f else 80f
-			drawModalRectWithCustomSizedTexture(x, y, u, 0f, width, height, 160f, 80f)
+			GlStateManager.enableBlend()
+			GlStateManager.enableAlpha()
+			GlStateManager.tryBlendFuncSeparate(
+				GlStateManager.SourceFactor.SRC_ALPHA,
+				GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
+				GlStateManager.SourceFactor.ONE,
+				GlStateManager.DestFactor.ZERO,
+			)
+			GlStateManager.color(1f, 1f, 1f, 1f)
+			val u = if (hovered) 0 else 80
+			drawScaledTextureRegion(
+				x = x,
+				y = y,
+				width = width,
+				height = height,
+				u = u,
+				v = 0,
+				regionWidth = 80,
+				regionHeight = 80,
+				textureWidth = 160,
+				textureHeight = 80,
+			)
+			GlStateManager.color(1f, 1f, 1f, 1f)
 		}
 
 		override fun contains(mouseX: Int, mouseY: Int): Boolean = mouseX >= x && mouseY >= y && mouseX < x + width && mouseY < y + height
