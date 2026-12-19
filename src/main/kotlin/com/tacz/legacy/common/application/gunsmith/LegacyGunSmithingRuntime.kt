@@ -276,6 +276,11 @@ internal object LegacyGunSmithingRuntime {
         return CraftingHelper.getIngredient(obj, context)
     }
 
+    /**
+     * `forge:partial_nbt` / `tacz:partial_nbt` 配方材料解析。
+     * 实现来源：Greenball233 分支（GPL-3.0），并入本仓库提交 6ccd558；
+     * 配套的 [PartialNbtIngredient] / [AnyIngredient] 见 PartialNbtIngredient.kt 标注。
+     */
     private fun parsePartialNbtIngredient(obj: JsonObject, context: JsonContext): Ingredient {
         val rawItemId = JsonUtils.getString(obj, "item")
         val itemId = if (rawItemId.contains(':')) {

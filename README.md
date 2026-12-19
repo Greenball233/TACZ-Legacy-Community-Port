@@ -382,3 +382,4 @@ TACZ-Legacy 由单人课余维护，没有团队和资助。模组本体永久�
 - **笨狐狸**：**首席测试工程 / 核心 QA**，自 0.4.0 早期开发阶段加入，极限压测并定位了高射速空枪、加特林过热假子弹、爆炸配件贴脸自伤、开火/瞄准疾跑拦截逻辑等多项底层状态机漏洞，直接推动了底层逻辑重构。
 - **[zsjs110110-cpu (真·转瞬即逝)](https://github.com/zsjs110110-cpu)**：独立完成 PlayerAnimator 1.12.2 的反向移植（MIT 协议），为本模组提供了关键的底层第三人称骨骼动画支持。
 - **[aefawgawga](https://github.com/aefawgawga)**：多次反馈第三人称问题，为第三人称动画打下基础。
+- **[Greenball233](https://github.com/Greenball233)**：贡献了枪匠台材料 `partial_nbt` 子集匹配与组合 ingredient（`AnyIngredient`）实现，已并入本仓库。

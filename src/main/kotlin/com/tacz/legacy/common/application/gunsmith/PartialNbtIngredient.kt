@@ -16,6 +16,8 @@ import net.minecraftforge.oredict.OreDictionary
 /**
  * 1.12.2 等价于高版本 Forge 的 `forge:partial_nbt` ingredient。
  *
+ * 实现来源：Greenball233 分支（GPL-3.0），并入本仓库提交 6ccd558。
+ *
  * 匹配规则：
  * - item / meta 相同（meta 支持 32767 通配）；
  * - 物品 NBT 包含配方指定 NBT 的所有键值，允许物品带额外 NBT；
@@ -103,6 +105,8 @@ internal class PartialNbtIngredient(
 /**
  * 保留子 ingredient 匹配语义的组合 ingredient（数组写法）。
  * 原实现会合并 matchingStacks 成简单 Ingredient，导致其中的 partial NBT 条件丢失。
+ *
+ * 实现来源：Greenball233 分支（GPL-3.0），并入本仓库提交 6ccd558。
  */
 internal class AnyIngredient(
     private val children: List<Ingredient>,
