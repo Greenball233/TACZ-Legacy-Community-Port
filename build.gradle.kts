@@ -177,10 +177,12 @@ dependencies {
     shade("org.joml:joml:1.10.5")
     shade("org.apache.commons:commons-math3:3.6.1")
 
-    // Bloom effect and depends
-    implementation(rfg.deobf("curse.maven:lumenized-1234162:6734060"))
-    implementation(rfg.deobf("curse.maven:ctm-267602:2915363"))
-    implementation(rfg.deobf("curse.maven:codechickenlib-242818:2779848"))
+    // 可选前置（软依赖）：Bloom/Lumenized 渲染层。编译期保留其 API 可见，运行期由玩家自行安装；
+    // 裸装时 TACZBloomBridge 的 mod-loaded 守卫保证下游 BloomRenderer/Hooks 不被 classload，不会缺类崩溃。
+    // ctm / codechickenlib 是 Lumenized 的运行期传递前置，源码不直接引用，一并仅作编译期可见。
+    compileOnly(rfg.deobf("curse.maven:lumenized-1234162:6734060"))
+    compileOnly(rfg.deobf("curse.maven:ctm-267602:2915363"))
+    compileOnly(rfg.deobf("curse.maven:codechickenlib-242818:2779848"))
 
     implementation(rfg.deobf("curse.maven:jei-238222:5101333"))
 
