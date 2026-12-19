@@ -37,7 +37,7 @@ internal object GunHudRenderer {
     private var heatScale: Float = 0.75f
 
     // HUD 枪模 3D 预览参数：模型顶点已 /16 归一，可见边长 ≈ scale 像素；真机目测微调。
-    private const val GUN_PREVIEW_SCALE: Float = 10.0f
+    private const val GUN_PREVIEW_SCALE: Float = 8.0f
     private const val GUN_PREVIEW_YAW: Float = -26.0f
     private const val GUN_PREVIEW_PITCH: Float = 10.0f
 
