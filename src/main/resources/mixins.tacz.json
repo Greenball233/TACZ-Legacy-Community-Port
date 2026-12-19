@@ -17,7 +17,10 @@
     "client.MinecraftMixin",
     "client.ItemRendererMixin",
     "client.ModelBipedGunPoseMixin",
-    "client.RenderPlayerMixin"
+    "client.RenderPlayerMixin",
+    "dev.kosmx.playerAnim.mixin.ModelBipedAnimationMixin",
+    "dev.kosmx.playerAnim.mixin.PlayerEntityMixin",
+    "dev.kosmx.playerAnim.mixin.RenderPlayerMixin"
   ],
   "server": []
 }

@@ -7,47 +7,29 @@ import net.minecraft.client.Minecraft
 import net.minecraft.client.entity.AbstractClientPlayer
 import net.minecraft.entity.EntityLivingBase
 import net.minecraft.entity.player.EntityPlayer
-import net.minecraftforge.fml.common.Loader
 
 /**
- * 第三人称玩家动画的软依赖入口。
+ * 第三人称玩家动画入口（PlayerAnimator 已裁剪内嵌进本 mod 源码集）。
  *
- * 本类刻意 **不引用** `dev.kosmx.*` 下的任何类型，也不在字段/方法签名里出现它们：
- * 玩家没装 PlayerAnimator 时，[PlayerAnimatorBridge] 永远不会被类加载，
- * 因此不会出现 NoClassDefFoundError。真正的实现全部集中在 [PlayerAnimatorBridge] 里。
+ * 内嵌后 `dev.kosmx.playerAnim.*` 的类始终随本 mod 在 classpath 上，不再需要玩家单独
+ * 安装独立 PA mod；[isAvailable] 恒为 true。真正的实现集中在 [PlayerAnimatorBridge]，
+ * 这里仍用 `Any` 持有桥接实例并在初始化/调用处包 try-catch，作为异常兜底。
  *
- * 装了库 → 第三人称手臂/腿部/躯干由 playeranimator 的 ModelBiped mixin 驱动；
- * 没装 → 一切照旧，退回 [com.tacz.legacy.mixin.minecraft.client.ModelBipedGunPoseMixin]
+ * 没有解析到动画的枪继续退回 [com.tacz.legacy.mixin.minecraft.client.ModelBipedGunPoseMixin]
  * 的写死手臂角度。
  */
 internal object PlayerAnimatorCompat {
 
-    const val MOD_ID: String = "playeranimator"
-
-    private var availabilityCache: Boolean? = null
-
-    /** 库是否在场。结果缓存，避免每帧调 Loader。 */
+    /** PA 能力已内嵌随本 mod 发布，恒可用。 */
     @JvmStatic
-    fun isAvailable(): Boolean {
-        availabilityCache?.let { return it }
-        val available: Boolean = try {
-            Loader.isModLoaded(MOD_ID)
-        } catch (_: Throwable) {
-            false
-        }
-        availabilityCache = available
-        return available
-    }
+    fun isAvailable(): Boolean = true
 
     /**
-     * 桥接实例。这里用 Any 存放，避免 [PlayerAnimatorCompat] 的字段签名引用桥接类。
+     * 桥接实例。这里用 Any 存放，避免字段签名引用桥接类。
      */
     private var bridgeRef: Any? = null
 
     private fun bridge(): PlayerAnimatorBridge? {
-        if (!isAvailable()) {
-            return null
-        }
         (bridgeRef as? PlayerAnimatorBridge)?.let { return it }
         val created = try {
             PlayerAnimatorBridge()

@@ -126,16 +126,21 @@
 | `org.joml:joml` | 1.10.5 | MIT | 3D 向量 / 矩阵数学库 | `com.tacz.legacy.shadow.org.joml` |
 | `org.apache.commons:commons-math3` | 3.6.1 | Apache-2.0 | 数值计算工具库 | `com.tacz.legacy.shadow.org.apache.commons.math3` |
 
-### 4.2 编译期引用，不进产物 jar
+### 4.2 内嵌源码（随主源码编译进产物 jar）
+
+| 组件 | 源码位置 | 协议 | 说明 |
+| --- | --- | --- | --- |
+| PlayerAnimator 1.12.2 移植版 | `src/main/java/dev/kosmx/playerAnim/` | MIT | 第三人称玩家动作动画底层。上游 KosmX `minecraftPlayerAnimator` `1.0.2-rc1`，1.12.2 移植由 zsjs110110-cpu 完成。已裁剪引用闭包内嵌进本 mod，网络通道 / 配置入口 / 第一人称功能等未使用部分剔除；MIT 版权随源码保留，全文见 `libs/LICENSE-PLAYERANIMATOR.md` |
+
+### 4.3 编译期引用，不进产物 jar
 
 | 组件 | 位置 / 坐标 | 协议 | 说明 |
 | --- | --- | --- | --- |
-| PlayerAnimator 1.12.2 移植版 | `libs/playeranimator-1.12.2-1.0.2-rc1.jar`（`compileOnly`） | MIT | 第三人称玩家动作动画底层。上游 KosmX `minecraftPlayerAnimator` `1.0.2-rc1`，1.12.2 移植由 zsjs110110-cpu 完成。本仓库只做数据接入，**产物 jar 不内嵌其类文件**；MIT 许可全文见 `libs/LICENSE-PLAYERANIMATOR.md` |
 | ASM 调试工具 | `org.ow2.asm:asm-debug-all:5.2`（annotationProcessor） | ASM / BSD 风格 | 仅编译期注解处理，不进运行包 |
 | Guava | `com.google.guava:guava:24.1.1-jre`（annotationProcessor） | Apache-2.0 | 仅编译期注解处理 |
 | Gson | `com.google.code.gson:gson:2.8.6`（annotationProcessor） | Apache-2.0 | 仅编译期注解处理 |
 
-### 4.3 运行期第三方模组（不 shade）
+### 4.4 运行期第三方模组（不 shade）
 
 以下为运行期实现依赖或前置 / 软依赖，**不打包进本模组产物 jar**，由玩家实例或整合包环境提供。版权归各自作者，具体协议以其 CurseForge / Modrinth 发布页为准：
 

@@ -1,15 +1,15 @@
 # PlayerAnimator 第三方组件许可
 
-本目录下的 `playeranimator-1.12.2-1.0.2-rc1.jar` 是
-[KosmX/minecraftPlayerAnimator](https://github.com/KosmX/minecraftPlayerAnimator)
-（PlayerAnimator）的 **Minecraft 1.12.2 Forge 非官方移植版**，移植由
-[zsjs110110-cpu](https://github.com/zsjs110110-cpu) 完成。
+本 mod 内嵌了 [KosmX/minecraftPlayerAnimator](https://github.com/KosmX/minecraftPlayerAnimator)
+（PlayerAnimator）的 **Minecraft 1.12.2 Forge 非官方移植版**裁剪源码，移植由
+[zsjs110110-cpu](https://github.com/zsjs110110-cpu) 完成。内嵌源码位于
+`src/main/java/dev/kosmx/playerAnim/`，随本 mod 一起编译并打包进产物 jar。
 
 ## 在本仓库中的用途
 
-- 仅作为 **编译期 `compileOnly` 依赖**引用，用于编译第三人称动画兼容层代码。
-- **不会**打包进 TACZ-Legacy 的产物 jar；运行时该模组为软依赖，由玩家自行安装。
-- 上游协议为 **MIT License**，以下为许可证原文。
+- 仅保留第三人称玩家动作动画渲染所需的引用闭包；网络同步通道、独立配置入口、
+  第一人称功能等本 mod 未使用的部分已剔除。
+- 上游协议为 **MIT License**，版权声明随源码保留，以下为许可证原文。
 
 ## MIT License
 
@@ -17,6 +17,7 @@
 MIT License
 
 Copyright (c) 2022 KosmX
+Copyright (c) 2026 Player Animator 1.12.2 port contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

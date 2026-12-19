@@ -233,11 +233,9 @@
 - **作用**：在游戏内直接查看所有枪械、弹药及工作台的合成配方。
 - **版本**：JEI 4.16.x 全系列兼容
 
-**4. PlayerAnimator 1.12.2 移植版 - 可选增强（不装也能玩）**
-- **作者**：**zsjs110110-cpu**（B站「真·转瞬即逝」）
-- **作用**：提供**第三人称玩家动作动画**。装了才有动画；不装照旧（枪仍是静态持握），**不会崩溃**，因此不在强制前置列表里。
-- **版本**：1.0.2-rc1（要求 Forge 14.23.5.2859+、Java 8、MixinBooter 10.7+）
-- **仓库**：[zsjs110110-cpu/playeranimator-1.12.2](https://github.com/zsjs110110-cpu/playeranimator-1.12.2)（MIT，上游 KosmX `minecraftPlayerAnimator` `1.0.2-rc1`）
+**4. PlayerAnimator 动画底层（已内嵌，无需单独安装）**
+- **作者**：**zsjs110110-cpu**（B站「真·转瞬即逝」）移植 1.12.2；上游 KosmX `minecraftPlayerAnimator`。
+- **作用**：第三人称玩家动作动画底层。相关源码已裁剪内嵌进本 mod（`dev.kosmx.playerAnim.*`），**玩家不再需要单独安装独立 PA mod**；枪包自带的 `*.player_animation.json` 由本仓库读取并按枪械状态挑选 clip。
 
 **5. Lumenized / GregTech - 可选增强（仅装了对应附属时才生效）**
 - **作用**：第一人称枪械的 bloom 泛光桥接。只有环境里装了 Lumenized 或 GregTech 时，才启用配套的第一人称光效；裸装不加载这套逻辑，**不装照旧、不会崩溃**，因此不在强制前置列表里。
@@ -246,7 +244,7 @@
 
 ### 🙏 致谢与参考来源
 
-- **第三人称动作动画**：底层动画系统来自 **zsjs110110-cpu** 的 [playeranimator-1.12.2](https://github.com/zsjs110110-cpu/playeranimator-1.12.2) 移植版（MIT，上游 KosmX `minecraftPlayerAnimator` `1.0.2-rc1`）。本仓库只做**数据接入**——读取枪包自带的 `*.player_animation.json`，按枪械状态挑选 clip 喂给它；**没有修改、也没有内嵌他的代码**（编译期 `compileOnly` 引用，发布包内不含其类文件）。
+- **第三人称动作动画**：底层动画系统来自 **zsjs110110-cpu** 的 [playeranimator-1.12.2](https://github.com/zsjs110110-cpu/playeranimator-1.12.2) 移植版（MIT，上游 KosmX `minecraftPlayerAnimator` `1.0.2-rc1`）。相关源码已裁剪内嵌进本 mod 源码集（`dev.kosmx.playerAnim.*`），仅保留第三人称渲染所需的引用闭包；网络同步通道、配置入口、第一人称功能等未使用部分已剔除。MIT 版权声明随源码保留，全文见 `libs/LICENSE-PLAYERANIMATOR.md`。
 - **Lua 沙箱安全加固**：`os` / `io` / `luajava` / `load` 等高危入口的移除方案（`secureStandardGlobals`），是**参考 zsjs110110-cpu 的源码后自行实现**的，不是照搬其代码。
 - **原始移植**：Kasumi_Nova (Hikari_Nova)，授权与声明见上方「正式授权声明」。
 
