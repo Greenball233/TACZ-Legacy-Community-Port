@@ -258,7 +258,7 @@ tasks.withType<Jar> {
             attributeMap["FMLAT"] = archives_base_name + "_at.cfg"
         }
         if (use_mixins.toBoolean()) {
-            attributeMap["MixinConfigs"] = "mixins.${mod_id}.json"
+            attributeMap["MixinConfigs"] = "mixins.${mod_id}.json, mixins.playeranimator.json"
         }
         attributes(attributeMap)
     }

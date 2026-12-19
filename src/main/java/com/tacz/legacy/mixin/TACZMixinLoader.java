@@ -40,6 +40,7 @@ public class TACZMixinLoader implements IFMLLoadingPlugin {
     @Override
     public void injectData(final Map<String, Object> data) {
         Mixins.addConfiguration("mixins.tacz.json");
+        Mixins.addConfiguration("mixins.playeranimator.json");
     }
 
     @Override
