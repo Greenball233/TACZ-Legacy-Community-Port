@@ -63,6 +63,8 @@ internal object ClientConfigRegistry {
             { client.enableCameraRecoil }, { client.enableCameraRecoil = it }),
         bool(ConfigCategory.RENDER, "render", "VboDebugOverlayEnable", "config.tacz.client.render.vbo_debug_overlay",
             { client.vboDebugOverlayEnable }, { client.vboDebugOverlayEnable = it }),
+        bool(ConfigCategory.RENDER, "render", "RenderCreativePackSidebar", "config.tacz.client.render.creative_pack_sidebar",
+            { client.renderCreativePackSidebar }, { client.renderCreativePackSidebar = it }),
 
         // ---- HUD 播报 ----
         bool(ConfigCategory.HUD_FEED, "render", "KillFeedEnable", "config.tacz.client.render.kill_feed_enable",

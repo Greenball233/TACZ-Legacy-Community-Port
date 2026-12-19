@@ -102,6 +102,8 @@ internal data class ClientConfigValues(
     var experimentalScopeLens: Boolean = true,
     var scopeThermalEnable: Boolean = true,
     var scopeRenderMode: String = "auto",
+    /** 创造栏 TaCZ 标签页左侧按枪包分组过滤的侧栏。 */
+    var renderCreativePackSidebar: Boolean = true,
 )
 
 internal data class ServerConfigValues(
@@ -455,6 +457,10 @@ internal object LegacyConfigManager {
             client.scopeRenderMode = cfg.getString(
                 "ScopeRenderMode", "render", "auto",
                 "Scope lens render mode: auto (adaptive by GPU capability), full (full resolution), compat (half-resolution), off (disable the lens pass)."
+            )
+            client.renderCreativePackSidebar = cfg.getBoolean(
+                "RenderCreativePackSidebar", "render", true,
+                "Show the per-content-pack filter sidebar on TaCZ creative tabs. Disabling it also clears the pack filter and shows all items in the current tab."
             )
         } catch (t: Throwable) {
             TACZLegacy.logger.warn("Failed to load ${side.name.lowercase()} config, using defaults.", t)

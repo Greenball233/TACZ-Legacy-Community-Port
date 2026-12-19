@@ -489,3 +489,6 @@ tacz.slot_adapter.riser_pistol_high.name=手槍高增高座
 tacz.slot_adapter.riser_rail_mid.name=導軌中增高座
 tacz.slot_adapter.riser_rail_high.name=導軌高增高座
 tacz.slot_adapter.riser_rail_unity.name=Unity 鏡座
+gui.tacz.creative_pack_filter.all=全部
+gui.tacz.creative_pack_filter.scroll_previous=向上滾動包列表
+gui.tacz.creative_pack_filter.scroll_next=向下滾動包列表
