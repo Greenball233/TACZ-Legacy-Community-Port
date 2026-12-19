@@ -108,6 +108,7 @@ internal class ClientProxy : CommonProxy() {
         MinecraftForge.EVENT_BUS.register(RenewCameraSnapshot::class.java)
         MinecraftForge.EVENT_BUS.register(RenewSmokeAnchor::class.java)
         MinecraftForge.EVENT_BUS.register(LegacyClientFireFxHandler::class.java)
+        MinecraftForge.EVENT_BUS.register(com.tacz.legacy.client.renderer.other.LegacyHumanoidOffhandRender)
     }
 
     override fun preInit(): Unit {

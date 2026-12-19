@@ -51,6 +51,9 @@ public abstract class LivingEntityMixin implements IGunOperator, KnockBackModifi
     private LivingEntityMelee tacz$melee;
 
     @Unique
+    private LivingEntityCrawl tacz$crawl;
+
+    @Unique
     private LivingEntitySprint tacz$sprint;
 
     @Unique
@@ -67,6 +70,7 @@ public abstract class LivingEntityMixin implements IGunOperator, KnockBackModifi
         tacz$bolt = new LivingEntityBolt(self, tacz$dataHolder, tacz$drawGun);
         tacz$fireSelect = new LivingEntityFireSelect(self, tacz$dataHolder);
         tacz$melee = new LivingEntityMelee(self, tacz$dataHolder, tacz$drawGun);
+        tacz$crawl = new LivingEntityCrawl(self, tacz$dataHolder);
         tacz$sprint = new LivingEntitySprint(self, tacz$dataHolder);
         tacz$ammoCheck = new LivingEntityAmmoCheck(self, tacz$dataHolder);
     }
@@ -131,7 +135,30 @@ public abstract class LivingEntityMixin implements IGunOperator, KnockBackModifi
 
     @Override
     public void initialData() {
+        boolean wasCrawling = tacz$dataHolder.isCrawling;
         tacz$dataHolder.initialData();
+        // initialData() 会把 isCrawling 复位为 false（切枪/收枪）。复位只发生在服务端，
+        // 不回同步的话客户端 holder 会粘在 true；后续 C2S 判重也不再纠正，形成粘滞。
+        if (wasCrawling && !tacz$dataHolder.isCrawling) {
+            EntityLivingBase self = (EntityLivingBase) (Object) this;
+            LivingEntityCrawl.syncReset(self, tacz$dataHolder);
+        }
+    }
+
+    @Override
+    public ShooterDataHolder getDataHolder() {
+        return tacz$dataHolder;
+    }
+
+    @Override
+    public void crawl() {
+        tacz$crawl.crawl();
+    }
+
+    @Inject(method = "onUpdate", at = @At("HEAD"))
+    private void tacz$onUpdate(CallbackInfo ci) {
+        // 趴下中不再满足条件（切枪/跳起/骑乘/入水）时站起并回同步。
+        tacz$crawl.tickCrawling();
     }
 
     @Override

@@ -1,5 +1,6 @@
 package com.tacz.legacy.api.entity
 
+import com.tacz.legacy.common.entity.shooter.ShooterDataHolder
 import net.minecraft.entity.EntityLivingBase
 import net.minecraft.item.ItemStack
 import java.util.function.Supplier
@@ -99,6 +100,12 @@ public interface IGunOperator {
 
     /** 设置是否进入瞄准状态。 */
     public fun aim(isAim: Boolean)
+
+    /** 切换趴下（crawl）状态。本地预测翻转后由服务端权威纠正。 */
+    public fun crawl()
+
+    /** 读取该实体持有的枪械操作状态数据。 */
+    public fun getDataHolder(): ShooterDataHolder
 
     /**
      * 服务端每 tick 调用，驱动所有枪械子系统更新。

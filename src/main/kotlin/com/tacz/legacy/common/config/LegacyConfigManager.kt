@@ -104,6 +104,12 @@ internal data class ClientConfigValues(
     var scopeRenderMode: String = "auto",
     /** 创造栏 TaCZ 标签页左侧按枪包分组过滤的侧栏。 */
     var renderCreativePackSidebar: Boolean = true,
+    /** 第三人称玩家动画总开关：关闭后回退原生静态姿势。 */
+    var thirdPersonAnimationEnable: Boolean = true,
+    /** 左手持械时动画是否做镜像处理。 */
+    var leftHandMirrorAnimation: Boolean = true,
+    /** 第三人称是否在副手/快捷栏位置渲染挂身枪。 */
+    var thirdPersonOffhandHotbarGunRender: Boolean = true,
 )
 
 internal data class ServerConfigValues(
@@ -122,6 +128,9 @@ internal data class ServerConfigValues(
     var headShotAabb: List<String> = emptyList(),
     var ammoBoxStackSize: Int = 3,
     var enableCrawl: Boolean = true,
+    var enableCrawlWithoutGun: Boolean = true,
+    var crawlMaxUpAngle: Double = 45.0,
+    var crawlMaxDownAngle: Double = 30.0,
     var chunkLoaderLimitPerPlayer: Int = 3,
     var bossKillEntities: List<String> = emptyList(),
     var gunPegboardWhitelistItems: List<String> = emptyList(),
@@ -270,8 +279,10 @@ internal object LegacyConfigManager {
     fun isLaserFadeOutEnabledForJava(): Boolean = client.enableLaserFadeOut
 
     @JvmStatic
-    fun isOcularInflateEnabledForJava(): Boolean = client.enableOcularInflate
+    fun isLeftHandMirrorEnabledForJava(): Boolean = client.leftHandMirrorAnimation
 
+    @JvmStatic
+    fun isOcularInflateEnabledForJava(): Boolean = client.enableOcularInflate
     @JvmStatic
     fun getOcularInflateForJava(): Float = client.ocularInflate.toFloat()
 
@@ -462,6 +473,18 @@ internal object LegacyConfigManager {
                 "RenderCreativePackSidebar", "render", true,
                 "Show the per-content-pack filter sidebar on TaCZ creative tabs. Disabling it also clears the pack filter and shows all items in the current tab."
             )
+            client.thirdPersonAnimationEnable = cfg.getBoolean(
+                "ThirdPersonAnimationEnable", "render", true,
+                "Play the TaCZ player animations (aim, reload, crawl) in third person. Disable to fall back to the vanilla static pose."
+            )
+            client.leftHandMirrorAnimation = cfg.getBoolean(
+                "LeftHandMirrorAnimation", "render", true,
+                "Mirror the TaCZ animation when the gun is held in the left hand."
+            )
+            client.thirdPersonOffhandHotbarGunRender = cfg.getBoolean(
+                "ThirdPersonOffhandHotbarGunRender", "render", true,
+                "Render the held gun on the player's off-hand / hotbar position in third person."
+            )
         } catch (t: Throwable) {
             TACZLegacy.logger.warn("Failed to load ${side.name.lowercase()} config, using defaults.", t)
         } finally {
@@ -523,6 +546,18 @@ internal object LegacyConfigManager {
                 "EnableCrawl", "misc", true,
                 "Whether or not players are allowed to use the crawl feature."
             )
+            server.enableCrawlWithoutGun = cfg.getBoolean(
+                "EnableCrawlWithoutGun", "misc", true,
+                "Allow crawling without holding a gun (upstream default true)."
+            )
+            server.crawlMaxUpAngle = cfg.getFloat(
+                "CrawlMaxUpAngle", "misc", 45.0f, 0.0f, 90.0f,
+                "Maximum upward look angle in degrees while crawling."
+            ).toDouble()
+            server.crawlMaxDownAngle = cfg.getFloat(
+                "CrawlMaxDownAngle", "misc", 30.0f, 0.0f, 90.0f,
+                "Maximum downward look angle in degrees while crawling."
+            ).toDouble()
             server.chunkLoaderLimitPerPlayer = cfg.getInt(
                 "ChunkLoaderLimitPerPlayer", "misc", 3, 0, Int.MAX_VALUE,
                 "Maximum chunk loaders each player can place. 0 means unlimited."

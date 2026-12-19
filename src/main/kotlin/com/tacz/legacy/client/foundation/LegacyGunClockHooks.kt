@@ -1,5 +1,6 @@
 package com.tacz.legacy.client.foundation
 
+import com.tacz.legacy.common.config.SyncedConfigHolder
 import com.tacz.legacy.common.foundation.LegacyGunClock
 import net.minecraft.client.Minecraft
 import net.minecraftforge.event.world.WorldEvent
@@ -30,6 +31,10 @@ public object LegacyGunClockHooks {
         }
         hadWorld = true
         LegacyGunClock.reset()
+        // 单人/局域网内嵌服务端：本地直接拷贝权威配置快照；专用服由 S2C 配置包下发。
+        if (Minecraft.getMinecraft().isIntegratedServerRunning) {
+            SyncedConfigHolder.copyFromLocalServer()
+        }
     }
 
     @SubscribeEvent

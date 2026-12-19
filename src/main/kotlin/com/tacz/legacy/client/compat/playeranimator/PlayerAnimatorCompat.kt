@@ -1,5 +1,6 @@
 package com.tacz.legacy.client.compat.playeranimator
 
+import com.tacz.legacy.common.config.LegacyConfigManager
 import com.tacz.legacy.common.resource.TACZRuntimeSnapshot
 import com.tacz.legacy.api.event.GunReloadEvent
 import com.tacz.legacy.api.event.GunShootEvent
@@ -29,6 +30,9 @@ internal object PlayerAnimatorCompat {
      */
     private var bridgeRef: Any? = null
 
+    /** 上一 tick 总开关是否开启，用于开→关边沿清掉残留 clip。 */
+    private var animEnabled = true
+
     private fun bridge(): PlayerAnimatorBridge? {
         (bridgeRef as? PlayerAnimatorBridge)?.let { return it }
         val created = try {
@@ -50,6 +54,7 @@ internal object PlayerAnimatorCompat {
     @JvmStatic
     fun shouldSkipVanillaArmPose(entity: EntityLivingBase?): Boolean {
         if (!isAvailable()) return false
+        if (!LegacyConfigManager.client.thirdPersonAnimationEnable) return false
         if (entity == null) return false
         val bridge = bridge() ?: return false
         return try {
@@ -66,6 +71,16 @@ internal object PlayerAnimatorCompat {
 
     /** 客户端每 tick 驱动一次姿态选择。 */
     fun onClientTick() {
+        val enabled = LegacyConfigManager.client.thirdPersonAnimationEnable
+        if (!enabled) {
+            // 开→关边沿：清掉已挂的 clip 层与旋转修正，回退原生静态姿势。
+            if (animEnabled) {
+                stopAllAnimation(null)
+            }
+            animEnabled = false
+            return
+        }
+        animEnabled = true
         bridge()?.onClientTick()
     }
 

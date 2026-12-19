@@ -49,6 +49,8 @@ public class ShooterDataHolder {
         sprintTimeS = 0f
         sprintTimestamp = -1L
         shootCount = 0
+        // 切枪/收枪后不保留趴下状态，避免新枪 can_crawl=false 时仍处于趴下判定
+        isCrawling = false
         heatTimestamp = -1L
         lastSyncTimestamp = 0L
         scriptData = null

@@ -3,6 +3,7 @@ package com.tacz.legacy.common.event
 import com.tacz.legacy.TACZLegacy
 import com.tacz.legacy.common.network.TACZNetworkHandler
 import com.tacz.legacy.common.network.message.event.ServerMessageProtocolVersion
+import com.tacz.legacy.common.network.message.event.ServerMessageSyncConfig
 import com.tacz.legacy.common.network.message.event.ServerMessageSyncGunPack
 import com.tacz.legacy.common.resource.TACZGunPackRuntimeRegistry
 import net.minecraft.entity.player.EntityPlayerMP
@@ -39,6 +40,8 @@ internal object GunPackSyncHandler {
         }
         // 版本协商先于一切数据同步：不匹配的客户端在这里就被断开。
         TACZNetworkHandler.sendToPlayer(ServerMessageProtocolVersion(), player)
+        // 配置快照不等枪包 15s 延迟：客户端进门就要用权威值（crawl 开关/俯仰角）。
+        TACZNetworkHandler.sendToPlayer(ServerMessageSyncConfig.fromCurrent(), player)
 
         // 不在登录事件里直接发：等客户端把加入世界的那次重建跑完。独立线程睡眠，避免 TPS 波动导致 tick 计数漂移。
         val thread = Thread({
@@ -63,6 +66,16 @@ internal object GunPackSyncHandler {
         val server = FMLCommonHandler.instance().minecraftServerInstance ?: return
         server.addScheduledTask {
             server.playerList.players.forEach { sendTo(it) }
+            // 配置快照与枪包同时机刷新：专用服下发；单人/局域网同 JVM 直接本地拷贝。
+            if (FORCE_SYNC || server.isDedicatedServer) {
+                server.playerList.players.forEach {
+                    TACZNetworkHandler.sendToPlayer(ServerMessageSyncConfig.fromCurrent(), it)
+                }
+            } else {
+                net.minecraft.client.Minecraft.getMinecraft().addScheduledTask {
+                    com.tacz.legacy.common.config.SyncedConfigHolder.copyFromLocalServer()
+                }
+            }
         }
     }
 

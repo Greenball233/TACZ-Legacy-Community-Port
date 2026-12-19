@@ -53,6 +53,7 @@ public object TACZNetworkHandler {
         registerC2S<ClientMessageChunkLoaderTicking>()
         registerC2S<ClientMessageMeleeSwing>()
         registerC2S<ClientMessageThrowableAction>()
+        registerC2S<ClientMessagePlayerCrawl>()
         // 协议版本协商回执（只能追加到 C2S 末尾）。
         registerC2S<ClientMessageProtocolVersion>()
 
@@ -78,6 +79,8 @@ public object TACZNetworkHandler {
         registerS2C(ServerMessageMeleeSwing.Handler::class.java, ServerMessageMeleeSwing::class.java)
         registerS2C(ServerMessageThrowableState.Handler::class.java, ServerMessageThrowableState::class.java)
         registerS2C(ServerMessageConsumableUse.Handler::class.java, ServerMessageConsumableUse::class.java)
+        registerS2C(ServerMessageUpdateEntityData.Handler::class.java, ServerMessageUpdateEntityData::class.java)
+        registerS2C(ServerMessageSyncConfig.Handler::class.java, ServerMessageSyncConfig::class.java)
         // 枪包数据同步分片 + 协议版本协商（只能追加到 S2C 末尾）。
         registerS2C(ServerMessageSyncGunPack.Handler::class.java, ServerMessageSyncGunPack::class.java)
         registerS2C(ServerMessageProtocolVersion.Handler::class.java, ServerMessageProtocolVersion::class.java)

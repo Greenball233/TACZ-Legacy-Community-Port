@@ -65,6 +65,12 @@ internal object ClientConfigRegistry {
             { client.vboDebugOverlayEnable }, { client.vboDebugOverlayEnable = it }),
         bool(ConfigCategory.RENDER, "render", "RenderCreativePackSidebar", "config.tacz.client.render.creative_pack_sidebar",
             { client.renderCreativePackSidebar }, { client.renderCreativePackSidebar = it }),
+        bool(ConfigCategory.RENDER, "render", "ThirdPersonAnimationEnable", "config.tacz.client.render.third_person_animation",
+            { client.thirdPersonAnimationEnable }, { client.thirdPersonAnimationEnable = it }),
+        bool(ConfigCategory.RENDER, "render", "LeftHandMirrorAnimation", "config.tacz.client.render.left_hand_mirror_animation",
+            { client.leftHandMirrorAnimation }, { client.leftHandMirrorAnimation = it }),
+        bool(ConfigCategory.RENDER, "render", "ThirdPersonOffhandHotbarGunRender", "config.tacz.client.render.third_person_offhand_hotbar_gun",
+            { client.thirdPersonOffhandHotbarGunRender }, { client.thirdPersonOffhandHotbarGunRender = it }),
 
         // ---- HUD 播报 ----
         bool(ConfigCategory.HUD_FEED, "render", "KillFeedEnable", "config.tacz.client.render.kill_feed_enable",
