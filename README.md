@@ -334,6 +334,7 @@ gradlew.bat build
 - 迁移蓝图：`docs/MIGRATION_PLAN.md`
 - 架构与渲染蓝图：`docs/ARCHITECTURE_BOUNDARY_AND_RENDER_PIPELINE.md`
 - 资产与第三方组件清单：[docs/ASSETS.md](./docs/ASSETS.md)
+- 枪包制作者指南（目录 / 字段 / modifier / 已知限制）：[docs/GUNPACK_AUTHORING.md](./docs/GUNPACK_AUTHORING.md)
 - 语言本地化指南：[docs/LOCALIZATION.md](./docs/LOCALIZATION.md)
 - Copilot 协作指引：`.github/copilot-instructions.md`
 
