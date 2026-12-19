@@ -5,6 +5,7 @@ import com.tacz.legacy.client.config.ConfigCategory
 import com.tacz.legacy.client.config.ConfigControl
 import com.tacz.legacy.client.config.ConfigEntry
 import com.tacz.legacy.common.config.LegacyConfigManager
+import com.tacz.legacy.client.foundation.TACZAsciiFontHelper
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiButton
 import net.minecraft.client.gui.GuiScreen
@@ -30,7 +31,11 @@ internal class SettingsScreen : GuiScreen() {
     private val panelW = 340
     private val panelH = 240
     private val sideW = 76
-    private val rowH = 24
+    private val rowH = 26
+    /** 条目标签 / 说明文字可用宽度（控件区左侧）。 */
+    private val labelAreaW = 138
+    /** 内容右界（面板右内边距）。 */
+    private val contentRight: Int get() = left + panelW - 10
     /** 内容区可见行数（面板高 − 标题条占 24）。 */
     private val visibleRows: Int get() = (panelH - 24) / rowH
 
@@ -53,20 +58,22 @@ internal class SettingsScreen : GuiScreen() {
         val sideTop = top + 24
 
         categories.forEachIndexed { index, category ->
+            // 分类按钮只留背景与高亮竖条；文字统一在 drawScreen 画一遍，避免叠字。
             buttonList.add(
                 AcrylicButton(index, left + 8, sideTop + index * 22, sideW, 20,
-                    I18n.format(category.translationKey), highlighted = category == selectedCategory),
+                    "", highlighted = category == selectedCategory),
             )
         }
 
         entries.forEachIndexed { row, entry ->
             val y = top + 24 + row * rowH
+            val right = contentRight
             when (entry.control) {
-                ConfigControl.BOOL -> buttonList.add(AcrylicButton(100 + row, left + 236, y, 92, 16, ""))
-                ConfigControl.DROPDOWN -> buttonList.add(AcrylicButton(100 + row, left + 196, y, 132, 16, ""))
+                ConfigControl.BOOL -> buttonList.add(AcrylicButton(100 + row, right - 96, y, 96, 16, ""))
+                ConfigControl.DROPDOWN -> buttonList.add(AcrylicButton(100 + row, right - 132, y, 132, 16, ""))
                 ConfigControl.INT, ConfigControl.FLOAT -> {
-                    buttonList.add(AcrylicButton(200 + row, left + 236, y, 18, 16, "-"))
-                    buttonList.add(AcrylicButton(300 + row, left + 310, y, 18, 16, "+"))
+                    buttonList.add(AcrylicButton(200 + row, right - 40, y, 18, 16, "-"))
+                    buttonList.add(AcrylicButton(300 + row, right - 18, y, 18, 16, "+"))
                 }
             }
         }
@@ -197,10 +204,16 @@ internal class SettingsScreen : GuiScreen() {
     }
 
     private fun drawEntryLabel(entry: ConfigEntry<*>, y: Int) {
-        fontRenderer.drawString(I18n.format(entry.translationKey), left + 92, y + 5, LABEL)
+        val label = TACZAsciiFontHelper.trimStringToWidth(
+            fontRenderer, I18n.format(entry.translationKey), labelAreaW,
+        )
+        fontRenderer.drawString(label, left + 92, y + 5, LABEL)
         val descKey = "${entry.translationKey}.desc"
         if (I18n.hasKey(descKey)) {
-            fontRenderer.drawString(I18n.format(descKey), left + 92, y + 15, DESC)
+            val desc = TACZAsciiFontHelper.trimStringToWidth(
+                fontRenderer, I18n.format(descKey), labelAreaW,
+            )
+            fontRenderer.drawString(desc, left + 92, y + 15, DESC)
         }
     }
 
@@ -212,7 +225,7 @@ internal class SettingsScreen : GuiScreen() {
                 }
             }
             ConfigControl.INT, ConfigControl.FLOAT -> {
-                fontRenderer.drawString(controlText(entry), left + 258, y + 6, 0xFFFFFF)
+                fontRenderer.drawString(controlText(entry), contentRight - 64, y + 6, 0xFFFFFF)
             }
         }
     }
