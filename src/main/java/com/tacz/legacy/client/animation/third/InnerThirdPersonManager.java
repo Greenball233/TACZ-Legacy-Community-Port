@@ -115,22 +115,26 @@ public final class InnerThirdPersonManager {
             animation.animateGunAim(entityIn, rightArm, leftArm, body, head, aimingProgress);
         }
 
-        // 怪物（非玩家）局部姿势：换弹收枪优先，其次开火后坐脉冲；玩家走 PlayerAnimator 骨骼层，这里不动。
-        if (!(entityIn instanceof EntityPlayer)) {
-            if (MobRecoilTracker.INSTANCE.isReloading(entityIn.getEntityId())) {
-                // 换弹静态摆角：低头，双臂收向腰侧（纯静态，无 clip 过渡）。
-                head.rotateAngleX += RELOAD_HEAD_PITCH;
-                rightArm.rotateAngleX = RELOAD_ARM_X;
-                leftArm.rotateAngleX = RELOAD_ARM_X;
-                rightArm.rotateAngleZ = RELOAD_ARM_Z_IN;
-                leftArm.rotateAngleZ = -RELOAD_ARM_Z_IN;
-            } else {
-                float recoil = MobRecoilTracker.INSTANCE.recoilProgress(entityIn.getEntityId());
-                if (recoil > 0.0F) {
-                    rightArm.rotateAngleX -= ARM_RECOIL_KICK * recoil;
-                    leftArm.rotateAngleX -= ARM_RECOIL_KICK * recoil;
-                    body.rotateAngleX += BODY_RECOIL_KICK * recoil;
-                }
+        // 局部姿势：换弹收枪优先，其次开火后坐脉冲。
+        // 走 PlayerAnimator 骨骼层的玩家已在上方让路；这里兜底 PA 缺席的玩家与怪物。
+        // 玩家换弹读 operator 同步的 ReloadState；怪物换弹状态机不随客户端同步，沿用追踪器事件窗口。
+        boolean isPlayer = entityIn instanceof EntityPlayer;
+        boolean reloading = isPlayer
+                ? IGunOperator.fromLivingEntity(entityIn).getSynReloadState().isReloading()
+                : MobRecoilTracker.INSTANCE.isReloading(entityIn.getEntityId());
+        if (reloading) {
+            // 换弹静态摆角：低头，双臂收向腰侧（纯静态，无 clip 过渡）。
+            head.rotateAngleX += RELOAD_HEAD_PITCH;
+            rightArm.rotateAngleX = RELOAD_ARM_X;
+            leftArm.rotateAngleX = RELOAD_ARM_X;
+            rightArm.rotateAngleZ = RELOAD_ARM_Z_IN;
+            leftArm.rotateAngleZ = -RELOAD_ARM_Z_IN;
+        } else {
+            float recoil = MobRecoilTracker.INSTANCE.recoilProgress(entityIn.getEntityId());
+            if (recoil > 0.0F) {
+                rightArm.rotateAngleX -= ARM_RECOIL_KICK * recoil;
+                leftArm.rotateAngleX -= ARM_RECOIL_KICK * recoil;
+                body.rotateAngleX += BODY_RECOIL_KICK * recoil;
             }
         }
 

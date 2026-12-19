@@ -3,18 +3,18 @@ package com.tacz.legacy.client.animation.third
 import com.tacz.legacy.api.event.GunReloadEvent
 import com.tacz.legacy.api.event.GunShootEvent
 import net.minecraft.client.Minecraft
-import net.minecraft.entity.player.EntityPlayer
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent
 
 /**
- * 怪物（非玩家）第三人称局部姿势的时刻记录。
+ * 第三人称局部姿势的时刻记录。
  *
- * 玩家开火 / 换弹走 PlayerAnimator 骨骼层，这里不记；只收非玩家实体。
+ * 走 PlayerAnimator 骨骼层的玩家由动画驱动，不读这里；本追踪器服务两类兜底实体：
+ * - 怪物（非玩家）：换弹状态机不随客户端同步，只能按事件时刻开固定窗口判断；
+ * - PA 缺席的玩家：本地开火/换弹事件同样入表，供后坐脉冲在短窗口内衰减上摆。
+ *
  * - [lastFireTick]：开火时刻，供后坐脉冲在短窗口内衰减上摆；
- * - [lastReloadTick]：换弹开始时刻，供换弹静态摆角在一段固定窗口内保持。
- *
- * 换弹状态机在客户端不随怪物同步（S2C 只回放事件、不回写本地状态），所以换摆角
- * 不能读 operator 状态，改为按事件时刻开一个固定窗口判断，和后坐脉冲同一套模式。
+ * - [lastReloadTick]：换弹开始时刻，供怪物换弹静态摆角在一段固定窗口内保持
+ *   （玩家换弹优先读 operator 的 ReloadState，窗口仅怪物使用）。
  *
  * 数据只存 entityId -> 世界刻；过期条目查出为 0 / 不在窗口，不主动清理也不会误触发；
  * 切换世界时由 [clear] 重置。
@@ -35,14 +35,12 @@ internal object MobRecoilTracker {
 
     @SubscribeEvent
     fun onGunShoot(event: GunShootEvent) {
-        if (event.shooter is EntityPlayer) return
         val world = Minecraft.getMinecraft().world ?: return
         lastFireTick[event.shooter.entityId] = world.totalWorldTime
     }
 
     @SubscribeEvent
     fun onGunReload(event: GunReloadEvent) {
-        if (event.entity is EntityPlayer) return
         val world = Minecraft.getMinecraft().world ?: return
         lastReloadTick[event.entity.entityId] = world.totalWorldTime
     }
