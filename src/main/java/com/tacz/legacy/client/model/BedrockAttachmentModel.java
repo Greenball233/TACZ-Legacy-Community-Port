@@ -82,6 +82,8 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
     protected final List<List<BedrockPart>> divisionNodePaths = new ArrayList<>();
     /** 镜片骨末端部件：开镜静态烘焙时整棵排除，避免与模板路径/lens pass 叠画。 */
     protected final Set<BedrockPart> ocularParts = new HashSet<>();
+    /** 分划板末端部件：开镜静态烘焙时整棵排除，由模板分层绘制；腰射/第三人称保留在静态体里。 */
+    protected final Set<BedrockPart> divisionParts = new HashSet<>();
     protected final List<List<BedrockPart>> laserBeamPaths = new ArrayList<>();
     /**
      * 上游模型约定：名字以 "_hide" 结尾、或叫 "hide_when_ads" 的部件，只在开镜（ADS）时隐藏。
@@ -150,7 +152,7 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
         cacheOpticNodePaths();
         cacheLaserBeamPaths();
         hideIndexedNodes(SCOPE_VIEW_NODE);
-        hideIndexedNodes(DIVISION_NODE);
+        // 分划板不再初始隐藏：腰射/第三人称随静态几何贴在镜面；开镜变体在烘焙排除集里整棵剔除，由模板分层绘制。
         // 镜片骨（ocular/ocular_scope/ocular_sight）初始保持可见：腰射与第三人称作为普通几何
         // 随镜身一起画出；开镜静态烘焙再把它们排除，交回模板路径与 lens pass 分层。
         cacheAdsHideNodes();
@@ -194,6 +196,7 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
             List<BedrockPart> path = getPath(divisionWrapper);
             if (path != null) {
                 divisionNodePaths.add(path);
+                divisionParts.add(path.get(path.size() - 1));
             }
             divisionWrapper = modelMap.get(DIVISION_NODE + '_' + divisionIndex++);
         }
@@ -445,6 +448,8 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
         }
         // 开镜静态体不带镜片：镜片交回模板路径与 lens pass，避免叠画两次。
         parts.addAll(ocularParts);
+        // 开镜静态体同样排除分划板：分划由模板分层按镜面位置绘制，避免与静态几何叠画。
+        parts.addAll(divisionParts);
         return parts;
     }
 
