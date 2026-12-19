@@ -266,10 +266,11 @@ internal class LegacyCreativePackFilters(private val screen: GuiContainerCreativ
         }
 
         // 仅内置包（真实分组 ≤1）时侧栏无分组意义，自动隐藏并显示全部物品。
+        // 注意：showItems(null) 依赖 currentTab 填充，必须先填充再 hideWidgets（后者会置空 currentTab）。
         if (newOptions.count { it.namespace != null } <= 1) {
             selections.clear()
-            hideWidgets()
             showItems(null)
+            hideWidgets()
             return
         }
 
