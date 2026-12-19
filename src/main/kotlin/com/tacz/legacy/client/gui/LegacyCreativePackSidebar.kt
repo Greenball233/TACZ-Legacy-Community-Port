@@ -5,6 +5,7 @@ import com.tacz.legacy.api.item.IAmmoBox
 import com.tacz.legacy.api.item.IAttachment
 import com.tacz.legacy.api.item.IGun
 import com.tacz.legacy.api.DefaultAssets
+import com.tacz.legacy.client.foundation.TACZAsciiFontHelper
 import com.tacz.legacy.common.config.LegacyConfigManager
 import com.tacz.legacy.common.item.LegacyBlockItem
 import com.tacz.legacy.common.resource.TACZGunPackRuntimeRegistry
@@ -44,7 +45,8 @@ public object LegacyCreativePackSidebar {
     internal const val VISIBLE_PACKS = 3
     internal const val TAB_HEIGHT = 26
     internal const val TAB_SPACING = 29
-    internal const val TAB_WIDTH = 32
+    internal const val TAB_WIDTH = 76
+    internal const val TAB_ICON_SIZE = 16
     internal const val TACZ_TAB_PREFIX = "tacz."   // 1.12.2 CreativeTabs label 原样（"tacz.other"），无 vanilla 翻译键 tab. 前缀
 
     /** 全部包图标：assets/tacz/textures/gui/creative_pack_all.png（整图缩放到 16x16 绘制）。 */
@@ -262,6 +264,15 @@ internal class LegacyCreativePackFilters(private val screen: GuiContainerCreativ
                 selections.remove(tabIndex)
             }
         }
+
+        // 仅内置包（真实分组 ≤1）时侧栏无分组意义，自动隐藏并显示全部物品。
+        if (newOptions.count { it.namespace != null } <= 1) {
+            selections.clear()
+            hideWidgets()
+            showItems(null)
+            return
+        }
+
         options = newOptions
         packScroll = packScroll.coerceIn(0, maxScroll())
         updateButtons()
@@ -466,12 +477,25 @@ internal class LegacyCreativePackFilters(private val screen: GuiContainerCreativ
             drawRect(x, y, x + 1, y + height, if (selected) 0xFFFFFFFF.toInt() else 0xFF909090.toInt())
             drawRect(x + width - 1, y, x + width, y + height, 0xFF303030.toInt())
             drawRect(x, y + height - 1, x + width, y + height, 0xFF303030.toInt())
+
+            val iconX = x + 6
+            val iconY = y + 5
             val logo = option!!.logo
             if (logo != null) {
-                drawLogo(logo, x + 8, y + 5)
+                drawLogo(logo, iconX, iconY)
             } else if (!option!!.icon.isEmpty) {
-                mc.renderItem.renderItemAndEffectIntoGUI(option!!.icon, x + 8, y + 5)
+                mc.renderItem.renderItemAndEffectIntoGUI(option!!.icon, iconX, iconY)
             }
+
+            val font = mc.fontRenderer
+            val name = TACZAsciiFontHelper.trimStringToWidth(font, option!!.name, width - LegacyCreativePackSidebar.TAB_ICON_SIZE - 14)
+            val textColor = if (selected) 0xFFFFFFFF.toInt() else 0xFFC2CBD8.toInt()
+            font.drawStringWithShadow(
+                name,
+                (iconX + LegacyCreativePackSidebar.TAB_ICON_SIZE + 4).toFloat(),
+                (iconY + 4).toFloat(),
+                textColor,
+            )
         }
 
         fun isMouseOverRaw(mouseX: Int, mouseY: Int): Boolean {
