@@ -9,6 +9,7 @@ import com.tacz.legacy.common.item.LegacyRuntimeTooltipSupport
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.Gui
 import net.minecraft.client.renderer.GlStateManager
+import net.minecraft.client.renderer.RenderHelper
 import net.minecraft.util.ResourceLocation
 import net.minecraft.util.math.MathHelper
 import net.minecraft.util.text.translation.I18n
@@ -18,7 +19,8 @@ import java.text.DecimalFormat
  * HUD 弹药卡片渲染组件。
  *
  * 消费 [GunHudSnapshot] 与 [GunHudLayout]，只负责绘制；取数在快照层，坐标在布局层。
- * 阶段一与原渲染逐像素对齐，未引入新的视觉元素。
+ * 冷蓝亚克力卡片：左侧 3D 枪模，右侧弹药 / 备弹 / 射击模式，底部一排 16px 配件槽。
+ * 配件槽用 2D 物品图标（低配流畅、小格内清晰）；空槽 / 不可用槽画半透明类型图标。
  */
 internal object GunHudRenderer {
     private val SEMI: ResourceLocation = ResourceLocation("tacz", "textures/hud/fire_mode_semi.png")
@@ -34,43 +36,52 @@ internal object GunHudRenderer {
     private val heatPercentFormat: DecimalFormat = DecimalFormat("0.0%")
     private var heatScale: Float = 0.75f
 
-    // HUD 枪模 3D 预览参数：槽位较小，缩放/朝向先取默认值，真机目测后微调。
-    private const val HUD_PREVIEW_SCALE: Float = 1.6f
-    private const val HUD_PREVIEW_YAW: Float = 0.0f
-    private const val HUD_PREVIEW_PITCH: Float = 12.0f
+    // HUD 枪模 3D 预览参数：模型顶点已 /16 归一，可见边长 ≈ scale 像素；真机目测微调。
+    private const val GUN_PREVIEW_SCALE: Float = 10.0f
+    private const val GUN_PREVIEW_YAW: Float = -26.0f
+    private const val GUN_PREVIEW_PITCH: Float = 10.0f
 
     fun render(snapshot: GunHudSnapshot, width: Int, height: Int) {
         val mc = Minecraft.getMinecraft()
         val font = mc.fontRenderer
         val layout = GunHudLayout.measure(width, height, snapshot.currentAmmoText, font)
 
-        // 上游保留的 1px 竖线。
-        Gui.drawRect(layout.lineX, layout.lineTop, layout.lineX + 1, layout.lineBottom, 0xFFFFFFFF.toInt())
+        drawCard(layout)
 
+        // 当前弹药大字（右对齐到卡片右边界）。
+        val ammoText = snapshot.currentAmmoText
+        val ammoW = TACZAsciiFontHelper.getStringWidth(font, ammoText)
         GlStateManager.pushMatrix()
         GlStateManager.scale(1.5f, 1.5f, 1f)
-        TACZAsciiFontHelper.drawString(font, snapshot.currentAmmoText, layout.ammoTextX, layout.ammoTextY, snapshot.ammoCountColor)
+        TACZAsciiFontHelper.drawString(
+            font, ammoText,
+            (layout.ammoX - ammoW * 1.5f) / 1.5f, (layout.ammoY / 1.5f).toFloat(),
+            snapshot.ammoCountColor, false,
+        )
         GlStateManager.popMatrix()
 
+        // 备弹小字（右对齐）。
+        val reserveText = snapshot.reserveText
+        val reserveW = TACZAsciiFontHelper.getStringWidth(font, reserveText)
         GlStateManager.pushMatrix()
         GlStateManager.scale(0.8f, 0.8f, 1f)
         TACZAsciiFontHelper.drawString(
             font,
-            snapshot.reserveText,
-            layout.reserveTextX,
-            layout.reserveTextY,
-            snapshot.reserveColor,
+            reserveText,
+            (layout.reserveX - reserveW * 0.8f) / 0.8f,
+            (layout.reserveY / 0.8f).toFloat(),
+            snapshot.reserveColor, false,
         )
         GlStateManager.popMatrix()
 
         // 优先 3D 枪模预览；模型解析/渲染失败时回退枪包 2D HUD 贴图。
         val rendered3d = TACZGuiModelPreviewRenderer.renderStackPreview(
             snapshot.gunStack,
-            layout.hudIconCenterX,
-            layout.hudIconCenterY,
-            HUD_PREVIEW_SCALE,
-            HUD_PREVIEW_YAW,
-            HUD_PREVIEW_PITCH,
+            layout.modelCenterX,
+            layout.modelCenterY,
+            GUN_PREVIEW_SCALE,
+            GUN_PREVIEW_YAW,
+            GUN_PREVIEW_PITCH,
             AttachmentType.NONE,
         )
         if (!rendered3d) {
@@ -85,7 +96,11 @@ internal object GunHudRenderer {
                 } else {
                     GlStateManager.color(1f, 1f, 1f, 1f)
                 }
-                Gui.drawModalRectWithCustomSizedTexture(layout.hudIconX, layout.hudIconY, 0f, 0f, 39, 13, 39f, 13f)
+                val iconW = 39
+                val iconH = 13
+                val iconX = (layout.modelCenterX - iconW / 2.0f).toInt()
+                val iconY = (layout.modelCenterY - iconH / 2.0f).toInt()
+                Gui.drawModalRectWithCustomSizedTexture(iconX, iconY, 0f, 0f, iconW, iconH, iconW.toFloat(), iconH.toFloat())
                 GlStateManager.color(1f, 1f, 1f, 1f)
             }
         }
@@ -114,47 +129,65 @@ internal object GunHudRenderer {
         renderAttachmentSlots(mc, layout, snapshot.slots)
     }
 
+    private fun drawCard(layout: GunHudLayout) {
+        val l = layout.cardLeft
+        val t = layout.cardTop
+        val w = layout.cardW
+        val h = layout.cardH
+        Gui.drawRect(l, t, l + w, t + h, CARD_PANEL)
+        // 顶部 / 左侧内高光，底部 / 右侧阴影边。
+        Gui.drawRect(l, t, l + w, t + 1, CARD_HIGHLIGHT)
+        Gui.drawRect(l, t, l + 1, t + h, CARD_HIGHLIGHT)
+        Gui.drawRect(l, t + h - 1, l + w, t + h, CARD_SHADOW)
+        Gui.drawRect(l + w - 1, t, l + w, t + h, CARD_SHADOW)
+    }
+
     private fun renderAttachmentSlots(mc: Minecraft, layout: GunHudLayout, slots: List<HudAttachmentSlot>) {
         val size = layout.slotSize
-        val inner = (size - 2).coerceAtLeast(4)
         var x = layout.slotStartX
         val y = layout.slotStartY
         for (slot in slots) {
-            mc.textureManager.bindTexture(SLOT_FRAME)
-            GlStateManager.color(1f, 1f, 1f, 1f)
-            Gui.drawModalRectWithCustomSizedTexture(x + 1, y + 1, 1f, 1f, size - 2, size - 2, size.toFloat(), size.toFloat())
+            drawSlotFrame(x, y, size, slot.allowed)
 
-            when {
-                slot.slotTexture != null -> {
-                    val texture = TACZClientAssetManager.getTextureLocation(slot.slotTexture) ?: continue
-                    mc.textureManager.bindTexture(texture)
-                    GlStateManager.disableLighting()
-                    GlStateManager.enableBlend()
-                    GlStateManager.enableAlpha()
-                    Gui.drawModalRectWithCustomSizedTexture(x + 1, y + 1, 0f, 0f, inner, inner, 16f, 16f)
-                }
-
-                else -> {
-                    // 已装但无槽位贴图的物品栈图标（16px 固定尺寸）暂不在 HUD 绘制，回本地真机按类型图标补齐。
-                    val u = slotIconU(slot.type, slot.allowed)
-                    mc.textureManager.bindTexture(SLOT_ICONS)
-                    GlStateManager.disableLighting()
-                    GlStateManager.color(1f, 1f, 1f, if (slot.allowed) 0.96f else 0.72f)
-                    Gui.drawModalRectWithCustomSizedTexture(
-                        x + 2,
-                        y + 2,
-                        u.toFloat(),
-                        0f,
-                        inner - 2,
-                        inner - 2,
-                        SLOT_ICON_TEX_WIDTH.toFloat(),
-                        SLOT_ICON_UV.toFloat(),
-                    )
-                    GlStateManager.color(1f, 1f, 1f, 1f)
-                }
+            if (!slot.installed.isEmpty) {
+                // 16px 槽内用 2D 物品图标：低配流畅且图标清晰；3D 小模型在小格内细节有限、开销更高。
+                RenderHelper.enableGUIStandardItemLighting()
+                mc.renderItem.renderItemAndEffectIntoGUI(slot.installed, x, y)
+                RenderHelper.disableStandardItemLighting()
+            } else {
+                drawTypeIcon(mc, x, y, size, slot.type, slot.allowed)
             }
             x += size + layout.slotGap
         }
+    }
+
+    private fun drawSlotFrame(x: Int, y: Int, size: Int, allowed: Boolean) {
+        val border = if (allowed) SLOT_BORDER else SLOT_BORDER_OFF
+        Gui.drawRect(x, y, x + size, y + size, SLOT_FRAME_FILL)
+        Gui.drawRect(x, y, x + size, y + 1, border)
+        Gui.drawRect(x, y, x + 1, y + size, border)
+        Gui.drawRect(x + size - 1, y, x + size, y + size, border)
+        Gui.drawRect(x, y + size - 1, x + size, y + size, border)
+    }
+
+    private fun drawTypeIcon(mc: Minecraft, x: Int, y: Int, size: Int, type: AttachmentType, allowed: Boolean) {
+        val u = slotIconU(type, allowed)
+        val inner = size - 4
+        mc.textureManager.bindTexture(SLOT_ICONS)
+        GlStateManager.disableLighting()
+        GlStateManager.enableBlend()
+        GlStateManager.color(1f, 1f, 1f, if (allowed) 0.82f else 0.42f)
+        Gui.drawModalRectWithCustomSizedTexture(
+            x + 2,
+            y + 2,
+            u.toFloat(),
+            0f,
+            inner,
+            inner,
+            SLOT_ICON_TEX_WIDTH.toFloat(),
+            SLOT_ICON_UV.toFloat(),
+        )
+        GlStateManager.color(1f, 1f, 1f, 1f)
     }
 
     private fun slotIconU(type: AttachmentType, allowed: Boolean): Int {
@@ -243,4 +276,11 @@ internal object GunHudRenderer {
         val b = ((start and 0xFF) + ((end and 0xFF) - (start and 0xFF)) * clamped).toInt()
         return (a shl 24) or (r shl 16) or (g shl 8) or b
     }
+
+    private const val CARD_PANEL = 0xD6151B26.toInt()
+    private const val CARD_HIGHLIGHT = 0x663A4658.toInt()
+    private const val CARD_SHADOW = 0x400A0D12.toInt()
+    private const val SLOT_FRAME_FILL = 0x332A3240.toInt()
+    private const val SLOT_BORDER = 0x554A5666.toInt()
+    private const val SLOT_BORDER_OFF = 0x3A3F48.toInt()
 }

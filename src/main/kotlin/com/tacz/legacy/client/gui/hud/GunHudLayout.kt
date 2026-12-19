@@ -1,26 +1,24 @@
 package com.tacz.legacy.client.gui.hud
 
-import com.tacz.legacy.client.foundation.TACZAsciiFontHelper
 import net.minecraft.client.gui.FontRenderer
 
 /**
  * HUD 弹药卡片布局度量。
  *
- * 阶段一保持与现有渲染逐像素对齐：坐标表达式沿用原硬编码偏移，先集中到布局层，
- * 渲染器只按度量结果绘制；后续自适应宽度/槽位横排在布局层迭代。
+ * 卡片锚定屏幕右下：左侧 3D 枪模展示区，右侧当前弹药 / 备弹 / 射击模式，底部一排配件槽。
+ * 所有坐标集中在本层，渲染器只按度量结果绘制；尺寸常量集中在此便于真机微调。
  */
 internal data class GunHudLayout(
-    val lineX: Int,
-    val lineTop: Int,
-    val lineBottom: Int,
-    val ammoTextX: Int,
-    val ammoTextY: Int,
-    val reserveTextX: Int,
-    val reserveTextY: Int,
-    val hudIconX: Int,
-    val hudIconY: Int,
-    val hudIconCenterX: Float,
-    val hudIconCenterY: Float,
+    val cardLeft: Int,
+    val cardTop: Int,
+    val cardW: Int,
+    val cardH: Int,
+    val modelCenterX: Float,
+    val modelCenterY: Float,
+    val ammoX: Int,
+    val ammoY: Int,
+    val reserveX: Int,
+    val reserveY: Int,
     val fireModeX: Int,
     val fireModeY: Int,
     val slotSize: Int,
@@ -29,32 +27,45 @@ internal data class GunHudLayout(
     val slotStartY: Int,
 ) {
     companion object {
-        // HUD 槽位图标尺寸/间距先取默认值，真机目测后微调。
-        private const val SLOT_SIZE: Int = 8
-        private const val SLOT_GAP: Int = 2
+        private const val MARGIN = 6
+        private const val PAD = 8
+        private const val CARD_W = 150
+        private const val CARD_H = 60
+        private const val MODEL_AREA_W = 64
+        private const val MODEL_AREA_H = 36
+        const val SLOT_SIZE = 16
+        private const val SLOT_GAP = 3
 
         fun measure(width: Int, height: Int, currentText: String, font: FontRenderer): GunHudLayout {
-            val ammoWidth = TACZAsciiFontHelper.getStringWidth(font, currentText) * 1.5f
-            val hudIconX = width - 117
-            val hudIconY = height - 44
+            val cardLeft = width - MARGIN - CARD_W
+            val cardTop = height - MARGIN - CARD_H
+            val modelCenterX = cardLeft + PAD + MODEL_AREA_W / 2.0f
+            val modelCenterY = cardTop + PAD + MODEL_AREA_H / 2.0f
+            val ammoX = cardLeft + CARD_W - PAD
+            val ammoY = cardTop + PAD + 2
+            val reserveX = cardLeft + CARD_W - PAD
+            val reserveY = ammoY + 16
+            val fireModeX = reserveX - 12
+            val fireModeY = reserveY + 2
+            val slotStartX = cardLeft + PAD
+            val slotStartY = cardTop + CARD_H - PAD - SLOT_SIZE
             return GunHudLayout(
-                lineX = width - 75,
-                lineTop = height - 43,
-                lineBottom = height - 25,
-                ammoTextX = ((width - 70) / 1.5f).toInt(),
-                ammoTextY = ((height - 43) / 1.5f).toInt(),
-                reserveTextX = ((width - 68 + ammoWidth) / 0.8f).toInt(),
-                reserveTextY = ((height - 43) / 0.8f).toInt(),
-                hudIconX = hudIconX,
-                hudIconY = hudIconY,
-                hudIconCenterX = hudIconX + 19.5f,
-                hudIconCenterY = hudIconY + 6.5f,
-                fireModeX = (width - 68.5f + ammoWidth).toInt(),
-                fireModeY = height - 38,
+                cardLeft = cardLeft,
+                cardTop = cardTop,
+                cardW = CARD_W,
+                cardH = CARD_H,
+                modelCenterX = modelCenterX,
+                modelCenterY = modelCenterY,
+                ammoX = ammoX,
+                ammoY = ammoY,
+                reserveX = reserveX,
+                reserveY = reserveY,
+                fireModeX = fireModeX,
+                fireModeY = fireModeY,
                 slotSize = SLOT_SIZE,
                 slotGap = SLOT_GAP,
-                slotStartX = hudIconX,
-                slotStartY = height - 13,
+                slotStartX = slotStartX,
+                slotStartY = slotStartY,
             )
         }
     }

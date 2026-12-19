@@ -1,6 +1,5 @@
 package com.tacz.legacy.client.gui.hud
 
-import com.tacz.legacy.api.item.IAttachment
 import com.tacz.legacy.api.item.IGun
 import com.tacz.legacy.api.item.attachment.AttachmentType
 import com.tacz.legacy.api.item.gun.FireMode
@@ -88,9 +87,7 @@ internal data class GunHudSnapshot(
             val slots = SLOT_DISPLAY_ORDER.map { type ->
                 val allowed = iGun.allowAttachmentType(stack, type)
                 val installed = iGun.getAttachment(stack, type)
-                val attachmentId = (installed.item as? IAttachment)?.getAttachmentId(installed)
-                val slotTexture = attachmentId?.let { TACZClientAssetManager.getAttachmentIndex(it)?.slotTexture }
-                HudAttachmentSlot(type, allowed, installed, slotTexture)
+                HudAttachmentSlot(type, allowed, installed)
             }
 
             return GunHudSnapshot(
@@ -134,5 +131,4 @@ internal data class HudAttachmentSlot(
     val type: AttachmentType,
     val allowed: Boolean,
     val installed: ItemStack,
-    val slotTexture: ResourceLocation?,
 )
