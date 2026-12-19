@@ -2,6 +2,7 @@ package com.tacz.legacy.common
 
 import com.tacz.legacy.TACZLegacy
 import com.tacz.legacy.common.block.entity.LegacyBlockEntities
+import com.tacz.legacy.common.entity.shooter.RemoteEntityStateSync
 import com.tacz.legacy.common.event.ChunkLoaderTicketCallback
 import com.tacz.legacy.common.event.ChunkUnloadHandler
 import com.tacz.legacy.common.event.FpvPilotGuardHandler
@@ -36,6 +37,7 @@ internal open class CommonProxy {
         MinecraftForge.EVENT_BUS.register(com.tacz.legacy.common.event.LegacyGunDisplayInteractionHandler)
         MinecraftForge.EVENT_BUS.register(FpvPilotGuardHandler)
         MinecraftForge.EVENT_BUS.register(ShooterTickHandler)
+        MinecraftForge.EVENT_BUS.register(RemoteEntityStateSync)
         MinecraftForge.EVENT_BUS.register(FocusedSmokeRuntime)
         MinecraftForge.EVENT_BUS.register(ChunkUnloadHandler)
         MinecraftForge.EVENT_BUS.register(LootInjectionHandler)
