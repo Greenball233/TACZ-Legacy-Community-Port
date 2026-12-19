@@ -5,19 +5,24 @@ import com.tacz.legacy.client.config.ConfigCategory
 import com.tacz.legacy.client.config.ConfigControl
 import com.tacz.legacy.client.config.ConfigEntry
 import com.tacz.legacy.common.config.LegacyConfigManager
+import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiButton
 import net.minecraft.client.gui.GuiScreen
 import net.minecraft.client.resources.I18n
 import net.minecraftforge.fml.relauncher.Side
 import net.minecraftforge.fml.relauncher.SideOnly
+import org.lwjgl.input.Mouse
 import kotlin.math.roundToInt
 
 /**
- * 游戏内模组设置界面。
+ * 游戏内模组设置界面（冷蓝亚克力风格）。
  *
  * 只可视化 [LegacyConfigManager.client] 客户端项；common / server 配置不进本屏，仍由服主编 cfg。
  * 左侧分组切换，右侧条目按控件类型渲染开关 / 步进数值 / 下拉；改值经条目访问器更新 data class，
  * 并回写 tacz-client.cfg 落盘。
+ *
+ * 视觉：更深的半透蓝灰磨砂底 + 顶部内高光 + 低对比细边框 + 标题条分层；分组选中半透明高亮与冷蓝竖条；
+ * 面板外一层轻暗化罩层聚焦面板。1.12.2 GUI 无高斯模糊 / 圆角 API，磨砂质感由半透分层与细边框模拟。
  */
 @SideOnly(Side.CLIENT)
 internal class SettingsScreen : GuiScreen() {
@@ -26,6 +31,8 @@ internal class SettingsScreen : GuiScreen() {
     private val panelH = 240
     private val sideW = 76
     private val rowH = 24
+    /** 内容区可见行数（面板高 − 标题条占 24）。 */
+    private val visibleRows: Int get() = (panelH - 24) / rowH
 
     private val left: Int get() = (width - panelW) / 2
     private val top: Int get() = (height - panelH) / 2
@@ -47,18 +54,19 @@ internal class SettingsScreen : GuiScreen() {
 
         categories.forEachIndexed { index, category ->
             buttonList.add(
-                GuiButton(index, left + 8, sideTop + index * 22, sideW, 20, I18n.format(category.translationKey)),
+                AcrylicButton(index, left + 8, sideTop + index * 22, sideW, 20,
+                    I18n.format(category.translationKey), highlighted = category == selectedCategory),
             )
         }
 
         entries.forEachIndexed { row, entry ->
             val y = top + 24 + row * rowH
             when (entry.control) {
-                ConfigControl.BOOL -> buttonList.add(GuiButton(100 + row, left + 236, y, 92, 16, ""))
-                ConfigControl.DROPDOWN -> buttonList.add(GuiButton(100 + row, left + 196, y, 132, 16, ""))
+                ConfigControl.BOOL -> buttonList.add(AcrylicButton(100 + row, left + 236, y, 92, 16, ""))
+                ConfigControl.DROPDOWN -> buttonList.add(AcrylicButton(100 + row, left + 196, y, 132, 16, ""))
                 ConfigControl.INT, ConfigControl.FLOAT -> {
-                    buttonList.add(GuiButton(200 + row, left + 236, y, 18, 16, "-"))
-                    buttonList.add(GuiButton(300 + row, left + 310, y, 18, 16, "+"))
+                    buttonList.add(AcrylicButton(200 + row, left + 236, y, 18, 16, "-"))
+                    buttonList.add(AcrylicButton(300 + row, left + 310, y, 18, 16, "+"))
                 }
             }
         }
@@ -98,6 +106,23 @@ internal class SettingsScreen : GuiScreen() {
         }
     }
 
+    override fun handleMouseInput() {
+        super.handleMouseInput()
+        val wheel = Mouse.getEventDWheel()
+        if (wheel == 0) return
+
+        val mouseX = Mouse.getEventX() * width / mc.displayWidth
+        val mouseY = height - Mouse.getEventY() * height / mc.displayHeight - 1
+        // 仅在右侧条目区滚动；左侧分组区不参与列表滚动。
+        if (mouseX < left + 88 || mouseX > left + panelW - 8 || mouseY < top + 24 || mouseY > top + panelH - 8) return
+
+        val entries = visibleEntries()
+        val maxOffset = (entries.size - visibleRows).coerceAtLeast(0)
+        val delta = if (wheel > 0) -1 else 1
+        scrollOffset = (scrollOffset + delta).coerceIn(0, maxOffset)
+        rebuildButtons()
+    }
+
     private fun toggleBool(entry: ConfigEntry<*>) {
         val next = !(entry.getRaw() as Boolean)
         entry.setRaw(next)
@@ -133,21 +158,32 @@ internal class SettingsScreen : GuiScreen() {
 
     override fun drawScreen(mouseX: Int, mouseY: Int, partialTicks: Float) {
         drawDefaultBackground()
+        // 面板外轻暗化罩层，聚焦面板又不透死背后场景。
+        drawRect(0, 0, width, height, OVERLAY)
+
         val l = left
         val t = top
 
-        drawRect(l, t, l + panelW, t + panelH, TACZGuiStyle.PANEL)
-        drawRect(l, t, l + panelW, t + 16, TACZGuiStyle.TITLE_BAR)
-        drawRect(l, t + 16, l + panelW, t + 17, TACZGuiStyle.TITLE_DIVIDER)
-        TACZGuiStyle.drawBorder(l, t, panelW, panelH)
+        // 面板磨砂底 + 顶部内高光 + 低对比细边框。
+        drawRect(l, t, l + panelW, t + panelH, PANEL)
+        drawRect(l, t, l + panelW, t + 1, PANEL_HIGHLIGHT)
+        drawRect(l, t, l + 1, t + panelH, PANEL_HIGHLIGHT)
+        drawRect(l, t + panelH - 1, l + panelW, t + panelH, PANEL_SHADOW)
+        drawRect(l + panelW - 1, t, l + panelW, t + panelH, PANEL_SHADOW)
 
+        // 标题条分层。
+        drawRect(l, t, l + panelW, t + 16, TITLE_BAR)
+        drawRect(l, t + 16, l + panelW, t + 17, TITLE_DIVIDER)
         fontRenderer.drawString(I18n.format("gui.tacz.settings.title"), l + 8, t + 5, 0xFFFFFF)
 
         categories.forEachIndexed { index, category ->
             val y = t + 24 + index * 22
             val active = category == selectedCategory
-            if (active) drawRect(l + 8, y, l + 8 + sideW, y + 20, TACZGuiStyle.CELL_FILL)
-            val color = if (active) 0xFFFFFF else 0xFF9CA4B2.toInt()
+            if (active) {
+                drawRect(l + 8, y, l + 8 + sideW, y + 20, CELL_FILL)
+                drawRect(l + 8, y, l + 10, y + 20, ACCENT_BAR)
+            }
+            val color = if (active) 0xFFFFFF else GROUP_IDLE
             fontRenderer.drawString(I18n.format(category.translationKey), l + 12, y + 6, color)
         }
 
@@ -161,10 +197,10 @@ internal class SettingsScreen : GuiScreen() {
     }
 
     private fun drawEntryLabel(entry: ConfigEntry<*>, y: Int) {
-        fontRenderer.drawString(I18n.format(entry.translationKey), left + 92, y + 6, 0xFFDDDDDD.toInt())
+        fontRenderer.drawString(I18n.format(entry.translationKey), left + 92, y + 5, LABEL)
         val descKey = "${entry.translationKey}.desc"
         if (I18n.hasKey(descKey)) {
-            fontRenderer.drawString(I18n.format(descKey), left + 92, y + 16, 0xFF8A8F98.toInt())
+            fontRenderer.drawString(I18n.format(descKey), left + 92, y + 15, DESC)
         }
     }
 
@@ -196,4 +232,68 @@ internal class SettingsScreen : GuiScreen() {
     }
 
     override fun doesGuiPauseGame(): Boolean = false
+
+    /** 冷蓝亚克力配色（ARGB）。 */
+    private companion object {
+        /** 面板外轻暗化罩层。 */
+        const val OVERLAY = 0x38000000.toInt()
+        /** 面板磨砂底（深蓝灰）。 */
+        const val PANEL = 0xD6151B26.toInt()
+        /** 面板顶部 / 左侧内高光。 */
+        const val PANEL_HIGHLIGHT = 0x663A4658.toInt()
+        /** 面板底部 / 右侧阴影边。 */
+        const val PANEL_SHADOW = 0x400A0D12.toInt()
+        /** 标题条底色。 */
+        const val TITLE_BAR = 0xE0242C39.toInt()
+        /** 标题条下沿分隔线。 */
+        const val TITLE_DIVIDER = 0x663A4658.toInt()
+        /** 分组选中底。 */
+        const val CELL_FILL = 0x5535415A.toInt()
+        /** 分组选中竖条（冷蓝）。 */
+        const val ACCENT_BAR = 0xFF7FB2E8.toInt()
+        /** 分组未选文字。 */
+        const val GROUP_IDLE = 0xFF9AA5B5.toInt()
+        /** 条目标签文字。 */
+        const val LABEL = 0xFFE3E8F0.toInt()
+        /** 条目说明文字。 */
+        const val DESC = 0xFF8A93A3.toInt()
+        /** 按钮描边。 */
+        const val BUTTON_BORDER = 0x554A5666.toInt()
+    }
+
+    /** 亚克力按钮：半透明深蓝底 + 低亮描边，悬停提亮。 */
+    private inner class AcrylicButton(
+        id: Int,
+        x: Int,
+        y: Int,
+        width: Int,
+        height: Int,
+        text: String,
+        private val highlighted: Boolean = false,
+    ) : GuiButton(id, x, y, width, height, text) {
+
+        override fun drawButton(mc: Minecraft, mouseX: Int, mouseY: Int, partialTicks: Float) {
+            if (!visible) return
+            val hovered = mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + height
+            val fill = when {
+                highlighted -> 0x5535415A
+                hovered -> 0x4D3A4658
+                else -> 0x332A3240
+            }
+            drawRect(x, y, x + width, y + height, fill)
+            drawRect(x, y, x + width, y + 1, BUTTON_BORDER)
+            drawRect(x, y, x + 1, y + height, BUTTON_BORDER)
+            drawRect(x + width - 1, y, x + width, y + height, BUTTON_BORDER)
+            drawRect(x, y + height - 1, x + width, y + height, BUTTON_BORDER)
+            val color = if (hovered || highlighted) 0xFFDCE4EF.toInt() else 0xFFC2CBD8.toInt()
+            drawString(mc, displayString, color)
+        }
+
+        private fun drawString(mc: Minecraft, text: String, color: Int) {
+            if (text.isEmpty()) return
+            val tx = x + (width - mc.fontRenderer.getStringWidth(text)) / 2
+            val ty = y + (height - mc.fontRenderer.FONT_HEIGHT) / 2
+            mc.fontRenderer.drawStringWithShadow(text, tx.toFloat(), ty.toFloat(), color)
+        }
+    }
 }
