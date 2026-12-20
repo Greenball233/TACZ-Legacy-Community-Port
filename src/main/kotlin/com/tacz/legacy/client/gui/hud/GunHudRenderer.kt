@@ -83,6 +83,8 @@ internal object GunHudRenderer {
             GUN_PREVIEW_YAW,
             GUN_PREVIEW_PITCH,
             AttachmentType.NONE,
+            fitWidth = GunHudLayout.MODEL_AREA_W - 6.0f,
+            fitHeight = GunHudLayout.MODEL_AREA_H - 6.0f,
         )
         if (!rendered3d) {
             val hudTexture = when {

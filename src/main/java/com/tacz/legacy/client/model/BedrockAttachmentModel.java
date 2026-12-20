@@ -122,6 +122,12 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
     @Nullable
     private Mesh bakedMeshAds;
     private boolean bakeAdsAttempted = false;
+    // 第一人称机瞄/瞄具非开镜（腰射）静态体：排除 ocular 镜片骨（上游 renderOcularStencil 会把
+    // ocular 临时渲染后置 visible=false，super.render 不再画它；烘焙网格若在可见时生成会把
+    // 目镜方块永久烘进去，开镜时盖住分划）。
+    @Nullable
+    private Mesh bakedMeshOcularHidden;
+    private boolean bakeOcularHiddenAttempted = false;
 
     /** cliptest 实验用的平面方程缓冲（4 个 double）。 */
     private static final java.nio.DoubleBuffer CLIP_EQUATION = org.lwjgl.BufferUtils.createDoubleBuffer(4);
@@ -464,13 +470,35 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
      * the current ADS progress; any model the baker rejected falls back to immediate mode.
      */
     private void renderStaticBody() {
-        boolean aiming = !adsHideWrappers.isEmpty() && resolveCurrentAimingProgress() > 0.5F;
-        Mesh mesh = resolveBakedMesh(aiming);
+        boolean aiming = resolveCurrentAimingProgress() > 0.5F;
+        boolean firstPersonOptic = BeamRenderer.getRenderContext().isFirstPerson() && (isScope || isSight);
+        Mesh mesh;
+        if (firstPersonOptic) {
+            // 对齐上游：第一人称瞄具路径里 ocular 只用于模板遮罩/分划定位，
+            // renderOcularStencil 的 renderTempPart 结束会把 ocular.visible 置回 false，
+            // 随后的 super.render 不会把它画出来。静态烘焙网格必须同样排除 ocularParts，
+            // 否则在可见状态下烘焙的目镜方块（单像素金色贴图）会一直盖在分划上。
+            mesh = aiming ? resolveBakedMesh(true) : resolveBakedMeshOcularHidden();
+        } else {
+            boolean adsAiming = !adsHideWrappers.isEmpty() && aiming;
+            mesh = resolveBakedMesh(adsAiming);
+        }
         if (mesh != null) {
             mesh.draw();
         } else {
             super.render();
         }
+    }
+
+    @Nullable
+    private Mesh resolveBakedMeshOcularHidden() {
+        if (bakeOcularHiddenAttempted) {
+            return bakedMeshOcularHidden;
+        }
+        bakeOcularHiddenAttempted = true;
+        StaticMeshData data = ocularParts.isEmpty() ? null : BedrockMeshBaker.bake(this, ocularParts);
+        bakedMeshOcularHidden = wrapMesh(data);
+        return bakedMeshOcularHidden;
     }
 
     /** Release the cached VBO/IBO buffers on gun-pack reload or client stop. Render-thread only. */
@@ -483,8 +511,13 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
             bakedMeshAds.destroyVbo();
             bakedMeshAds = null;
         }
+        if (bakedMeshOcularHidden != null) {
+            bakedMeshOcularHidden.destroyVbo();
+            bakedMeshOcularHidden = null;
+        }
         bakeAttempted = false;
         bakeAdsAttempted = false;
+        bakeOcularHiddenAttempted = false;
     }
 
     private void renderLaserBeams() {

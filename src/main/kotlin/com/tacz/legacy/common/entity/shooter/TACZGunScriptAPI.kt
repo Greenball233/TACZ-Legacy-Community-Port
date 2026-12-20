@@ -11,6 +11,7 @@ import com.tacz.legacy.api.util.LuaNbtAccessor
 import com.tacz.legacy.common.application.refit.LegacyGunRefitRuntime
 import com.tacz.legacy.common.config.LegacyConfigManager
 import com.tacz.legacy.common.entity.EntityKineticBullet
+import com.tacz.legacy.common.firecontrol.FireControlSystem
 import com.tacz.legacy.common.item.ModernKineticGunItem
 import com.tacz.legacy.common.network.TACZNetworkHandler
 import com.tacz.legacy.common.network.message.event.ServerMessageGunFire
@@ -169,6 +170,10 @@ internal class TACZGunScriptAPI {
             val bulletAmount = TACZBulletSpreadResolver.resolveBulletAmount(itemStack, gun, data)
             val pitchVal = pitchSupplier?.get() ?: shooter.rotationPitch
             val yawVal = yawSupplier?.get() ?: shooter.rotationYaw
+            // 火控（自瞄/制导）：脚本射击路径同样启用，与普通射击路径共用同一套实现
+            val fireControlAim = FireControlSystem.resolveAim(
+                shooter, itemStack, gun, data, attachmentModifiers, pitchVal, yawVal,
+            )
 
             // 脚本路径同样应用后坐力推进
             TACZRecoilPush.apply(shooter, itemStack, gun, data, bulletAmount, pitchVal, yawVal)
@@ -194,6 +199,7 @@ internal class TACZGunScriptAPI {
                     yaw = yawVal,
                     scriptApi = this,
                 )
+                fireControlAim?.let { bullet.applyFireControl(it) }
                 shooter.world.spawnEntity(bullet)
             }
 

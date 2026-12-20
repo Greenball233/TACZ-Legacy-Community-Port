@@ -31,8 +31,8 @@ internal data class GunHudLayout(
         private const val PAD = 6
         private const val CARD_W = 116
         private const val CARD_H = 46
-        private const val MODEL_AREA_W = 46
-        private const val MODEL_AREA_H = 26
+        const val MODEL_AREA_W = 46
+        const val MODEL_AREA_H = 26
         const val SLOT_SIZE = 12
         private const val SLOT_GAP = 2
 

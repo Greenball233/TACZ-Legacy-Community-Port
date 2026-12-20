@@ -16,6 +16,8 @@ import com.tacz.legacy.common.resource.TACZIgniteValue
 import com.tacz.legacy.common.config.BossKillConfigRead
 import com.tacz.legacy.common.config.HeadShotAabbConfigRead
 import com.tacz.legacy.common.config.LegacyConfigManager
+import com.tacz.legacy.common.firecontrol.FireControlAim
+import com.tacz.legacy.common.firecontrol.FireControlSystem
 import com.tacz.legacy.common.item.LegacyItems
 import com.tacz.legacy.common.registry.LegacySoundEvents
 import com.tacz.legacy.common.network.TACZNetworkHandler
@@ -192,6 +194,14 @@ internal class EntityKineticBullet : EntityThrowable, IEntityAdditionalSpawnData
     private var startPosZ: Double = 0.0
     private var shooterEntityId: Int = -1
 
+    // 火控（自瞄/制导）状态；服务端与客户端通过 spawn data 同步，双方各自模拟相同的转向轨迹。
+    private var fireControlEnabled: Boolean = false
+    private var fireControlTargetId: Int = -1
+    private var fireControlAimOffsetY: Double = 0.0
+    private var fireControlTorque: Double = 0.0
+    private var fireControlLerpRate: Double = 0.0
+    private var fireControlInstant: Boolean = false
+
     // Explosion properties
     private var hasExplosionData: Boolean = false
     private var hasExplosion: Boolean = false
@@ -273,6 +283,44 @@ internal class EntityKineticBullet : EntityThrowable, IEntityAdditionalSpawnData
             // delay <= 0：contact 弹（命中即爆），不设倒计时，只等 onImpact 命中才引爆；
             // delay > 0：真正延迟弹（如榴弹），飞行倒计时爆炸。
             this.explosionDelay = if (exp.delay <= 0.0f) Float.POSITIVE_INFINITY else exp.delay
+        }
+    }
+
+    /**
+     * 启用火控制导。需在 [shootFromRotation] / applySpread 之后调用，
+     * 以便直接修正本发子弹的初始速度方向。
+     */
+    internal fun applyFireControl(aim: FireControlAim) {
+        fireControlEnabled = true
+        fireControlTargetId = aim.target.entityId
+        fireControlAimOffsetY = aim.aimOffsetY
+        fireControlInstant = aim.data.isInstantLock()
+        fireControlTorque = aim.data.torque ?: 0.0
+        fireControlLerpRate = aim.data.torqueLerpRate
+        if (fireControlInstant) {
+            steerByFireControl(aim.target)
+        }
+    }
+
+    private fun steerByFireControl(knownTarget: Entity? = null) {
+        if (!fireControlEnabled) return
+        val target = knownTarget ?: world.getEntityByID(fireControlTargetId) ?: return
+        if (!target.isEntityAlive) return
+        val targetPos = Vec3d(target.posX, target.posY + fireControlAimOffsetY, target.posZ)
+        val newMotion = FireControlSystem.steerDirection(
+            currentMotion = Vec3d(motionX, motionY, motionZ),
+            bulletPos = Vec3d(posX, posY, posZ),
+            targetPos = targetPos,
+            torque = if (fireControlInstant) null else fireControlTorque,
+            torqueLerpRate = fireControlLerpRate,
+        )
+        motionX = newMotion.x
+        motionY = newMotion.y
+        motionZ = newMotion.z
+        if (newMotion.lengthSquared() > 1.0e-8) {
+            val horizontal = sqrt(motionX * motionX + motionZ * motionZ)
+            rotationYaw = Math.toDegrees(Math.atan2(motionX, motionZ)).toFloat()
+            rotationPitch = Math.toDegrees(Math.atan2(motionY, horizontal)).toFloat()
         }
     }
 
@@ -490,6 +538,14 @@ internal class EntityKineticBullet : EntityThrowable, IEntityAdditionalSpawnData
         buffer.writeFloat(bulletGravity)
         buffer.writeFloat(friction)
         buffer.writeInt(lifespan)
+        buffer.writeBoolean(fireControlEnabled)
+        if (fireControlEnabled) {
+            buffer.writeInt(fireControlTargetId)
+            buffer.writeDouble(fireControlAimOffsetY)
+            buffer.writeDouble(fireControlTorque)
+            buffer.writeDouble(fireControlLerpRate)
+            buffer.writeBoolean(fireControlInstant)
+        }
     }
 
     override fun readSpawnData(additionalData: ByteBuf) {
@@ -508,6 +564,16 @@ internal class EntityKineticBullet : EntityThrowable, IEntityAdditionalSpawnData
         bulletGravity = additionalData.readFloat()
         friction = additionalData.readFloat()
         lifespan = additionalData.readInt()
+        if (additionalData.isReadable) {
+            fireControlEnabled = additionalData.readBoolean()
+            if (fireControlEnabled) {
+                fireControlTargetId = additionalData.readInt()
+                fireControlAimOffsetY = additionalData.readDouble()
+                fireControlTorque = additionalData.readDouble()
+                fireControlLerpRate = additionalData.readDouble()
+                fireControlInstant = additionalData.readBoolean()
+            }
+        }
         getShooterForRender()
         if (world.isRemote && java.lang.Boolean.getBoolean("tacz.focusedSmoke")) {
             TACZLegacy.logger.info(
@@ -656,6 +722,14 @@ internal class EntityKineticBullet : EntityThrowable, IEntityAdditionalSpawnData
         compound.setString("GunDisplayId", gunDisplayId.toString())
         compound.setString("AmmoId", ammoId.toString())
         compound.setFloat("DamageModifier", damageModifier)
+        if (fireControlEnabled) {
+            compound.setBoolean("FireControlEnabled", true)
+            compound.setInteger("FireControlTargetId", fireControlTargetId)
+            compound.setDouble("FireControlAimOffsetY", fireControlAimOffsetY)
+            compound.setDouble("FireControlTorque", fireControlTorque)
+            compound.setDouble("FireControlLerpRate", fireControlLerpRate)
+            compound.setBoolean("FireControlInstant", fireControlInstant)
+        }
     }
 
     private fun triggerExplosion(position: Vec3d = Vec3d(posX, posY, posZ)) {
@@ -719,6 +793,14 @@ internal class EntityKineticBullet : EntityThrowable, IEntityAdditionalSpawnData
         if (compound.hasKey("GunDisplayId")) gunDisplayId = ResourceLocation(compound.getString("GunDisplayId"))
         if (compound.hasKey("AmmoId")) ammoId = ResourceLocation(compound.getString("AmmoId"))
         damageModifier = if (compound.hasKey("DamageModifier")) compound.getFloat("DamageModifier") else 1.0f
+        fireControlEnabled = compound.getBoolean("FireControlEnabled")
+        if (fireControlEnabled) {
+            fireControlTargetId = compound.getInteger("FireControlTargetId")
+            fireControlAimOffsetY = compound.getDouble("FireControlAimOffsetY")
+            fireControlTorque = compound.getDouble("FireControlTorque")
+            fireControlLerpRate = compound.getDouble("FireControlLerpRate")
+            fireControlInstant = compound.getBoolean("FireControlInstant")
+        }
     }
 
     /**
@@ -755,6 +837,11 @@ internal class EntityKineticBullet : EntityThrowable, IEntityAdditionalSpawnData
         lastTickPosZ = posZ
         // Entity.onUpdate() — 只跑计时器和骑乘逻辑
         super.onEntityUpdate()
+
+        // 火控制导：在碰撞/射线检测前修正本 tick 速度方向（两端各自模拟，保持轨迹一致）。
+        if (fireControlEnabled) {
+            steerByFireControl()
+        }
 
         // ---- 服务端碰撞检测 (对齐上游 onBulletTick) ----
         if (!world.isRemote) {

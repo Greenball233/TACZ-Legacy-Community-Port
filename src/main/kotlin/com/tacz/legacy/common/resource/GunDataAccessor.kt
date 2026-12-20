@@ -139,6 +139,8 @@ public class GunCombatData private constructor(
     public val bulletData: BulletCombatData,
     /** 对齐上游 GunData.recoil_push：射击后的物理推进四态数据。 */
     public val recoilPush: GunRecoilPushData?,
+    /** 火控（自瞄/制导）数据：兼容旧版 Fire Control Extension 与 GunsmithLib 新格式。 */
+    public val fireControl: FireControlCombatData?,
 ) {
     /**
      * 获取基于 RPM 的射击间隔（毫秒）。
@@ -310,6 +312,8 @@ public class GunCombatData private constructor(
             val hurtBobTweakMultiplier = raw.primitiveOrNull("hurt_bob_tweak_multiplier")?.asFloat ?: 0.05f
             // recoil_push：射击后的物理推进四态数据（对齐上游 GunData.recoil_push）
             val recoilPush = raw.safeGetObject("recoil_push")?.let(GunRecoilPushData::fromJson)
+            // fire control：旧版 Fire Control Extension + GunsmithLib 火控扩展
+            val fireControl = FireControlCombatData.parse(raw)
 
             val bulletObj = raw.safeGetObject("bullet")
             val extraDamageObj = bulletObj?.safeGetObject("extra_damage")
@@ -414,6 +418,7 @@ public class GunCombatData private constructor(
                 hurtBobTweakMultiplier = hurtBobTweakMultiplier,
                 bulletData = bulletCombatData,
                 recoilPush = recoilPush,
+                fireControl = fireControl,
             )
         }
     }

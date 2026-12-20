@@ -80,6 +80,24 @@ internal object TACZGuiModelPreviewRenderer {
     /** 模型几何中心（基岩版像素坐标），按 ModelData 缓存。 */
     private val modelCenters = java.util.WeakHashMap<TACZClientAssetManager.ModelData, FloatArray?>()
 
+    /** 模型实际渲染包围盒（经过骨骼/方块旋转后的方块坐标），按 ModelData 缓存。 */
+    private val modelBoundsCache = java.util.WeakHashMap<TACZClientAssetManager.ModelData, PreviewBounds?>()
+
+    private data class PreviewBounds(
+        val minX: Float,
+        val minY: Float,
+        val minZ: Float,
+        val maxX: Float,
+        val maxY: Float,
+        val maxZ: Float,
+    )
+
+    private data class PreviewFitResult(
+        val scaleFactor: Float,
+        val centerX: Float,
+        val centerY: Float,
+    )
+
     /** 预览解析失败原因去重上报，避免每帧刷屏。 */
     private val debugReported = HashSet<String>()
 
@@ -91,12 +109,14 @@ internal object TACZGuiModelPreviewRenderer {
         yaw: Float = -30.0f,
         pitch: Float = 12.0f,
         refitAttachmentType: AttachmentType = AttachmentType.NONE,
+        fitWidth: Float = 0.0f,
+        fitHeight: Float = 0.0f,
     ): Boolean {
         if (stack.isEmpty || scale <= 0.0f) {
             return false
         }
         val target = TACZGuiPreviewResolver.resolve(stack) ?: return debugFail(null, "resolve ${stack.item.registryName}")
-        if (target.kind == TACZGuiPreviewResolver.PreviewKind.GUN && renderGunStackPreview(stack, target.displayId, centerX, centerY, scale, yaw, pitch, refitAttachmentType)) {
+        if (target.kind == TACZGuiPreviewResolver.PreviewKind.GUN && renderGunStackPreview(stack, target.displayId, centerX, centerY, scale, yaw, pitch, refitAttachmentType, fitWidth, fitHeight)) {
             return true
         }
         val resolved = when (target.kind) {
@@ -117,6 +137,8 @@ internal object TACZGuiModelPreviewRenderer {
         yaw: Float,
         pitch: Float,
         refitAttachmentType: AttachmentType,
+        fitWidth: Float = 0.0f,
+        fitHeight: Float = 0.0f,
     ): Boolean {
         val display: GunDisplay = TACZClientAssetManager.getGunDisplay(displayId) ?: return false
         val displayInstance = TACZClientAssetManager.getGunDisplayInstance(displayId) ?: return false
@@ -124,24 +146,50 @@ internal object TACZGuiModelPreviewRenderer {
         val textureId = displayInstance.modelTexture ?: return false
         val textureLocation = TACZClientAssetManager.getTextureLocation(textureId) ?: return false
         val scaleMultiplier = transformScaleMultiplier(display.transform?.scale, 1.0f)
+        val modelData = display.modelLocation?.let(TACZClientAssetManager::getModel)
 
         val mc = Minecraft.getMinecraft()
         mc.textureManager.bindTexture(textureLocation)
 
-        GlStateManager.pushMatrix()
-        GlStateManager.color(1.0f, 1.0f, 1.0f, 1.0f)
-        GlStateManager.translate(centerX, centerY, 300.0f)
-        GlStateManager.scale(scale * scaleMultiplier.x, scale * scaleMultiplier.y, scale * scaleMultiplier.z)
-        GlStateManager.rotate(180.0f, 0.0f, 0.0f, 1.0f)
-        GlStateManager.rotate(yaw, 0.0f, 1.0f, 0.0f)
-        GlStateManager.rotate(pitch, 1.0f, 0.0f, 0.0f)
         // 工作台预览（不对准某个配件槽位）时按枪模型几何中心居中，不套用改装界面视角矩阵；
         // 保留配件槽位时继续走 applyPreviewViewMatrix。
         val gunCenter = if (refitAttachmentType == AttachmentType.NONE) {
-            display.modelLocation?.let(TACZClientAssetManager::getModel)?.let(::modelCenter)
+            modelData?.let(::modelCenter)
         } else {
             null
         }
+
+        var drawCenterX = centerX
+        var drawCenterY = centerY
+        var drawScale = scale
+        if (fitWidth > 0.0f && fitHeight > 0.0f && refitAttachmentType == AttachmentType.NONE && gunCenter != null) {
+            val bounds = modelData?.let(::modelBounds)
+            if (bounds != null) {
+                val fit = computePreviewFit(
+                    bounds = bounds,
+                    gunCenter = gunCenter,
+                    centerX = centerX,
+                    centerY = centerY,
+                    scale = scale,
+                    scaleMultiplier = scaleMultiplier,
+                    yaw = yaw,
+                    pitch = pitch,
+                    fitWidth = fitWidth,
+                    fitHeight = fitHeight,
+                )
+                drawScale = scale * fit.scaleFactor
+                drawCenterX = fit.centerX
+                drawCenterY = fit.centerY
+            }
+        }
+
+        GlStateManager.pushMatrix()
+        GlStateManager.color(1.0f, 1.0f, 1.0f, 1.0f)
+        GlStateManager.translate(drawCenterX, drawCenterY, 300.0f)
+        GlStateManager.scale(drawScale * scaleMultiplier.x, drawScale * scaleMultiplier.y, drawScale * scaleMultiplier.z)
+        GlStateManager.rotate(180.0f, 0.0f, 0.0f, 1.0f)
+        GlStateManager.rotate(yaw, 0.0f, 1.0f, 0.0f)
+        GlStateManager.rotate(pitch, 1.0f, 0.0f, 0.0f)
         if (gunCenter == null) {
             applyPreviewViewMatrix(model, refitAttachmentType)
         } else {
@@ -408,6 +456,201 @@ internal object TACZGuiModelPreviewRenderer {
         val size = values.size
         if (size % 2 == 1) return values[size / 2]
         return (values[size / 2 - 1] + values[size / 2]) / 2.0f
+    }
+
+    /**
+     * 计算预览模型实际渲染包围盒（方块坐标，已应用骨骼与方块旋转）。
+     * 与 BedrockModel/BedrockPart 的坐标转换保持一致，用于把超重型枪械（如 ocle:locjm）
+     * 的 3D 预览缩放到 HUD 卡片区域内，避免巨型模型溢出到整个屏幕底部。
+     */
+    private fun modelBounds(modelData: TACZClientAssetManager.ModelData): PreviewBounds? {
+        if (modelBoundsCache.containsKey(modelData)) {
+            return modelBoundsCache[modelData]
+        }
+        val bounds = computeModelBounds(modelData)
+        modelBoundsCache[modelData] = bounds
+        return bounds
+    }
+
+    private fun computeModelBounds(modelData: TACZClientAssetManager.ModelData): PreviewBounds? {
+        val bones = modelData.pojo.geometryModelNew?.bones
+            ?: modelData.pojo.geometryModelLegacy?.bones
+            ?: return null
+        val boneByName = HashMap<String, com.tacz.legacy.client.resource.pojo.model.BonesItem>()
+        for (bone in bones) {
+            val name = bone.name ?: continue
+            boneByName.putIfAbsent(name, bone)
+        }
+        val matrixCache = HashMap<String, Matrix4f>()
+        val visiting = HashSet<String>()
+
+        fun resolveBoneMatrix(name: String): Matrix4f? {
+            matrixCache[name]?.let { return Matrix4f(it) }
+            if (!visiting.add(name)) return null
+            val bone = boneByName[name]
+            if (bone == null) {
+                visiting.remove(name)
+                return null
+            }
+            val local = Matrix4f()
+            val pivot = bone.pivot
+            val parentName = bone.parent
+            if (pivot != null && pivot.size >= 3) {
+                val parentPivot = parentName?.let { boneByName[it]?.pivot }
+                if (parentPivot != null && parentPivot.size >= 3) {
+                    local.translate(
+                        (pivot[0] - parentPivot[0]) / 16.0f,
+                        (parentPivot[1] - pivot[1]) / 16.0f,
+                        (pivot[2] - parentPivot[2]) / 16.0f,
+                    )
+                } else {
+                    local.translate(pivot[0] / 16.0f, (24.0f - pivot[1]) / 16.0f, pivot[2] / 16.0f)
+                }
+            }
+            val rotation = bone.rotation
+            if (rotation != null && rotation.size >= 3) {
+                local.rotateZ(Math.toRadians(rotation[2].toDouble()).toFloat())
+                local.rotateY(Math.toRadians(rotation[1].toDouble()).toFloat())
+                local.rotateX(Math.toRadians(rotation[0].toDouble()).toFloat())
+            }
+            val result = if (parentName != null) {
+                val parentMatrix = resolveBoneMatrix(parentName)
+                if (parentMatrix != null) parentMatrix.mul(local) else local
+            } else {
+                local
+            }
+            visiting.remove(name)
+            matrixCache[name] = Matrix4f(result)
+            return result
+        }
+
+        var minX = Float.POSITIVE_INFINITY
+        var minY = Float.POSITIVE_INFINITY
+        var minZ = Float.POSITIVE_INFINITY
+        var maxX = Float.NEGATIVE_INFINITY
+        var maxY = Float.NEGATIVE_INFINITY
+        var maxZ = Float.NEGATIVE_INFINITY
+        var hasGeometry = false
+
+        for (bone in bones) {
+            val boneName = bone.name ?: continue
+            val boneWorld = resolveBoneMatrix(boneName) ?: continue
+            val bonePivot = bone.pivot
+            for (cube in bone.cubes.orEmpty()) {
+                val origin = cube.origin
+                val size = cube.size
+                if (origin == null || size == null || origin.size < 3 || size.size < 3) continue
+                val cubeRotation = cube.rotation
+                val cubePivot = cube.pivot
+                val cubeMatrix = if (cubeRotation != null && cubeRotation.size >= 3 &&
+                    cubePivot != null && cubePivot.size >= 3 && bonePivot != null && bonePivot.size >= 3
+                ) {
+                    Matrix4f(boneWorld).translate(
+                        (cubePivot[0] - bonePivot[0]) / 16.0f,
+                        (bonePivot[1] - cubePivot[1]) / 16.0f,
+                        (cubePivot[2] - bonePivot[2]) / 16.0f,
+                    ).rotateZ(Math.toRadians(cubeRotation[2].toDouble()).toFloat())
+                        .rotateY(Math.toRadians(cubeRotation[1].toDouble()).toFloat())
+                        .rotateX(Math.toRadians(cubeRotation[0].toDouble()).toFloat())
+                } else {
+                    boneWorld
+                }
+                val originX: Float
+                val originY: Float
+                val originZ: Float
+                if (cubeRotation != null && cubePivot != null && cubePivot.size >= 3) {
+                    originX = (origin[0] - cubePivot[0]) / 16.0f
+                    originY = (cubePivot[1] - origin[1] - size[1]) / 16.0f
+                    originZ = (origin[2] - cubePivot[2]) / 16.0f
+                } else if (bonePivot != null && bonePivot.size >= 3) {
+                    originX = (origin[0] - bonePivot[0]) / 16.0f
+                    originY = (bonePivot[1] - origin[1] - size[1]) / 16.0f
+                    originZ = (origin[2] - bonePivot[2]) / 16.0f
+                } else {
+                    continue
+                }
+                val sizeX = size[0] / 16.0f
+                val sizeY = size[1] / 16.0f
+                val sizeZ = size[2] / 16.0f
+                for (ix in 0..1) {
+                    for (iy in 0..1) {
+                        for (iz in 0..1) {
+                            val v = Vector3f(
+                                originX + if (ix == 0) 0.0f else sizeX,
+                                originY + if (iy == 0) 0.0f else sizeY,
+                                originZ + if (iz == 0) 0.0f else sizeZ,
+                            )
+                            cubeMatrix.transformPosition(v)
+                            if (v.x < minX) minX = v.x
+                            if (v.y < minY) minY = v.y
+                            if (v.z < minZ) minZ = v.z
+                            if (v.x > maxX) maxX = v.x
+                            if (v.y > maxY) maxY = v.y
+                            if (v.z > maxZ) maxZ = v.z
+                            hasGeometry = true
+                        }
+                    }
+                }
+            }
+        }
+        return if (hasGeometry) PreviewBounds(minX, minY, minZ, maxX, maxY, maxZ) else null
+    }
+
+    private fun computePreviewFit(
+        bounds: PreviewBounds,
+        gunCenter: FloatArray,
+        centerX: Float,
+        centerY: Float,
+        scale: Float,
+        scaleMultiplier: Vector3f,
+        yaw: Float,
+        pitch: Float,
+        fitWidth: Float,
+        fitHeight: Float,
+    ): PreviewFitResult {
+        val matrix = Matrix4f()
+        matrix.translate(centerX, centerY, 300.0f)
+        matrix.scale(scale * scaleMultiplier.x, scale * scaleMultiplier.y, scale * scaleMultiplier.z)
+        matrix.rotateZ(Math.PI.toFloat())
+        matrix.rotateY(Math.toRadians(yaw.toDouble()).toFloat())
+        matrix.rotateX(Math.toRadians(pitch.toDouble()).toFloat())
+        matrix.rotateY(Math.toRadians(GUN_PREVIEW_SIDE_YAW.toDouble()).toFloat())
+        matrix.translate(gunCenter[0] / 16.0f, 1.5f - gunCenter[1] / 16.0f, -gunCenter[2] / 16.0f)
+        matrix.scale(-1.0f, -1.0f, 1.0f)
+
+        var minX = Float.POSITIVE_INFINITY
+        var minY = Float.POSITIVE_INFINITY
+        var maxX = Float.NEGATIVE_INFINITY
+        var maxY = Float.NEGATIVE_INFINITY
+        val xs = floatArrayOf(bounds.minX, bounds.maxX)
+        val ys = floatArrayOf(bounds.minY, bounds.maxY)
+        val zs = floatArrayOf(bounds.minZ, bounds.maxZ)
+        for (x in xs) {
+            for (y in ys) {
+                for (z in zs) {
+                    val v = Vector3f(x, y, z)
+                    matrix.transformPosition(v)
+                    if (v.x < minX) minX = v.x
+                    if (v.y < minY) minY = v.y
+                    if (v.x > maxX) maxX = v.x
+                    if (v.y > maxY) maxY = v.y
+                }
+            }
+        }
+        val width = maxX - minX
+        val height = maxY - minY
+        if (!width.isFinite() || !height.isFinite() || width <= 1.0e-4f || height <= 1.0e-4f) {
+            return PreviewFitResult(1.0f, centerX, centerY)
+        }
+        val fit = minOf(1.0f, fitWidth / width, fitHeight / height)
+        if (!fit.isFinite() || fit <= 0.0f) {
+            return PreviewFitResult(1.0f, centerX, centerY)
+        }
+        val boxCenterX = (minX + maxX) * 0.5f
+        val boxCenterY = (minY + maxY) * 0.5f
+        val offsetX = (boxCenterX - centerX) * fit
+        val offsetY = (boxCenterY - centerY) * fit
+        return PreviewFitResult(fit, centerX - offsetX, centerY - offsetY)
     }
 
     private fun debugFail(id: ResourceLocation?, reason: String): Boolean {

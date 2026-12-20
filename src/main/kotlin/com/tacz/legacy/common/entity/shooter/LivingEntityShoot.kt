@@ -8,6 +8,7 @@ import com.tacz.legacy.api.event.GunShootEvent
 import com.tacz.legacy.api.item.IGun
 import com.tacz.legacy.api.item.gun.FireMode
 import com.tacz.legacy.common.entity.EntityKineticBullet
+import com.tacz.legacy.common.firecontrol.FireControlSystem
 import com.tacz.legacy.common.item.ModernKineticGunItem
 import com.tacz.legacy.common.config.LegacyConfigManager
 import com.tacz.legacy.common.network.TACZNetworkHandler
@@ -271,6 +272,10 @@ public class LivingEntityShoot(
             val bulletAmount = TACZBulletSpreadResolver.resolveBulletAmount(gunItem, iGun, gunData)
             val pitchVal = pitch.get()
             val yawVal = yaw.get()
+            // 火控（自瞄/制导）：每次击发搜索一次目标，本发产生的全部弹丸共享同一锁定目标
+            val fireControlAim = FireControlSystem.resolveAim(
+                shooter, gunItem, iGun, gunData, attachmentModifiers, pitchVal, yawVal,
+            )
 
             // 射击后坐力推进（仅服务端、仅玩家、四态强度按弹丸数叠加）
             TACZRecoilPush.apply(shooter, gunItem, iGun, gunData, bulletAmount, pitchVal, yawVal)
@@ -306,6 +311,7 @@ public class LivingEntityShoot(
                     pitch = pitchVal,
                     yaw = yawVal,
                 )
+                fireControlAim?.let { bullet.applyFireControl(it) }
                 shooter.world.spawnEntity(bullet)
             }
 
