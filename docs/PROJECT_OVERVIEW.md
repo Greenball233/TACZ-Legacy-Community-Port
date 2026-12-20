@@ -11,7 +11,7 @@
 
 ## 2. 当前工程基线
 
-当前版本 **0.8.0-Beta**，工程已脱离早期初始化阶段，核心链路跑通：
+当前版本 **0.9.1-Beta**，工程已脱离早期初始化阶段，核心链路跑通：
 
 - Kotlin + RetroFuturaGradle 工程可用，主入口 `src/main/kotlin/com/tacz/legacy/TACZLegacy.kt`
 - 代理骨架：`client/ClientProxy.kt`、`common/CommonProxy.kt`
@@ -20,6 +20,9 @@
 - 核心玩法闭环：开火、换弹、命中、配件、弹道、状态同步
 - 枪包兼容层：display / animation / modifier / 数据包解析与容错
 - 渲染层：静态网格 VBO 缓存、镜片 stencil / 掩码链路、第一人称手持渲染
+- 第三人称动作：PlayerAnimator 1.12.2 移植版裁剪内嵌进源码集，不再依赖外部独立 jar
+- 界面层：设置屏 / 创造栏分组侧栏、HUD 弹药卡片快照 / 布局 / 渲染分层与 3D 枪模预览
+- 音频：直连 OpenAL 按需懒解码，启动不再全量预热；跨包音效兜底
 - 原创扩展玩法：自杀式无人机、FPV 侦察无人机、区块加载器、防弹衣、破片手雷
 
 ## 3. 分层架构
