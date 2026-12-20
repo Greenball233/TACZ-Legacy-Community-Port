@@ -1,7 +1,8 @@
-﻿package com.tacz.legacy.common.resource
+package com.tacz.legacy.common.resource
 
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
+import com.google.gson.JsonPrimitive
 import com.tacz.legacy.api.DefaultAssets
 import com.tacz.legacy.api.item.IGun
 import com.tacz.legacy.api.item.gun.FireMode
@@ -17,6 +18,17 @@ private fun JsonObject.safeGetObject(key: String): JsonObject? =
 
 private fun JsonElement.safeGetObject(key: String): JsonObject? =
     if (this is JsonObject) safeGetObject(key) else null
+
+/**
+ * 安全取 primitive 字段：字段缺失返回 null；显式 JSON null（JsonNull）或非 primitive
+ * （object/array）也走默认值，避免 Gson 内部 `(JsonPrimitive) this` 强转抛 ClassCastException。
+ */
+private fun JsonObject?.primitiveOrNull(key: String): JsonPrimitive? =
+    this?.get(key)?.takeIf { it.isJsonPrimitive }?.asJsonPrimitive
+
+/** 安全取数组字段：缺失 / 显式 null / 非数组均返回 null，交回调用方默认值。 */
+private fun JsonObject?.arrayOrNull(key: String): com.google.gson.JsonArray? =
+    this?.get(key)?.takeIf { it.isJsonArray }?.asJsonArray
 
 /**
  * 提供从枪包数据中提取战斗逻辑所需运行时数据的访问器。
@@ -175,54 +187,54 @@ public class GunCombatData private constructor(
 
     public companion object {
         internal fun fromRawJson(raw: JsonObject, def: TACZGunDataDefinition): GunCombatData {
-            val bolt = raw.getAsJsonPrimitive("bolt")?.asString?.let { name ->
+            val bolt = raw.primitiveOrNull("bolt")?.asString?.let { name ->
                 try { BoltType.valueOf(name.uppercase()) } catch (_: Exception) { BoltType.OPEN_BOLT }
             } ?: BoltType.OPEN_BOLT
-            val canSlide = raw.getAsJsonPrimitive("can_slide")?.asBoolean
-                ?: raw.getAsJsonPrimitive("canSlide")?.asBoolean
+            val canSlide = raw.primitiveOrNull("can_slide")?.asBoolean
+                ?: raw.primitiveOrNull("canSlide")?.asBoolean
                 ?: true
-            val canCrawl = raw.getAsJsonPrimitive("can_crawl")?.asBoolean
-                ?: raw.getAsJsonPrimitive("canCrawl")?.asBoolean
+            val canCrawl = raw.primitiveOrNull("can_crawl")?.asBoolean
+                ?: raw.primitiveOrNull("canCrawl")?.asBoolean
                 ?: true
             val fireSound = raw.safeGetObject("fire_sound")
-            val fireSoundMultiplier = fireSound?.getAsJsonPrimitive("fire_multiplier")?.asFloat ?: 1.0f
-            val silenceSoundMultiplier = fireSound?.getAsJsonPrimitive("silence_multiplier")?.asFloat ?: 1.0f
+            val fireSoundMultiplier = fireSound?.primitiveOrNull("fire_multiplier")?.asFloat ?: 1.0f
+            val silenceSoundMultiplier = fireSound?.primitiveOrNull("silence_multiplier")?.asFloat ?: 1.0f
 
-            val drawTime = raw.getAsJsonPrimitive("draw_time")?.asFloat ?: 0.35f
-            val putAwayTime = raw.getAsJsonPrimitive("put_away_time")?.asFloat ?: 0.35f
-            val sprintTime = raw.getAsJsonPrimitive("sprint_time")?.asFloat ?: 0.15f
+            val drawTime = raw.primitiveOrNull("draw_time")?.asFloat ?: 0.35f
+            val putAwayTime = raw.primitiveOrNull("put_away_time")?.asFloat ?: 0.35f
+            val sprintTime = raw.primitiveOrNull("sprint_time")?.asFloat ?: 0.15f
 
             val reloadObj = raw.safeGetObject("reload")
             val feedObj = reloadObj?.safeGetObject("feed")
             val cooldownObj = reloadObj?.safeGetObject("cooldown")
-            val feedingTime = feedObj?.getAsJsonPrimitive("tactical")?.asFloat
-                ?: feedObj?.getAsJsonPrimitive("time")?.asFloat
-                ?: reloadObj?.getAsJsonPrimitive("feeding_time")?.asFloat
+            val feedingTime = feedObj?.primitiveOrNull("tactical")?.asFloat
+                ?: feedObj?.primitiveOrNull("time")?.asFloat
+                ?: reloadObj?.primitiveOrNull("feeding_time")?.asFloat
                 ?: 1.0f
-            val emptyFeedingTime = feedObj?.getAsJsonPrimitive("empty")?.asFloat
-                ?: reloadObj?.getAsJsonPrimitive("empty_feeding_time")?.asFloat
+            val emptyFeedingTime = feedObj?.primitiveOrNull("empty")?.asFloat
+                ?: reloadObj?.primitiveOrNull("empty_feeding_time")?.asFloat
                 ?: feedingTime
-            val finishingTime = cooldownObj?.getAsJsonPrimitive("tactical")?.asFloat
-                ?: reloadObj?.getAsJsonPrimitive("finishing_time")?.asFloat
+            val finishingTime = cooldownObj?.primitiveOrNull("tactical")?.asFloat
+                ?: reloadObj?.primitiveOrNull("finishing_time")?.asFloat
                 ?: 0.5f
-            val emptyFinishingTime = cooldownObj?.getAsJsonPrimitive("empty")?.asFloat
-                ?: reloadObj?.getAsJsonPrimitive("empty_finishing_time")?.asFloat
+            val emptyFinishingTime = cooldownObj?.primitiveOrNull("empty")?.asFloat
+                ?: reloadObj?.primitiveOrNull("empty_finishing_time")?.asFloat
                 ?: finishingTime
-            val isInfinite = reloadObj?.getAsJsonPrimitive("infinite")?.asBoolean ?: false
-            val reloadType = reloadObj?.getAsJsonPrimitive("type")?.asString ?: "magazine"
+            val isInfinite = reloadObj?.primitiveOrNull("infinite")?.asBoolean ?: false
+            val reloadType = reloadObj?.primitiveOrNull("type")?.asString ?: "magazine"
 
-            val boltTime = raw.getAsJsonPrimitive("bolt_action_time")?.asFloat
-                ?: raw.getAsJsonPrimitive("bolt_time")?.asFloat ?: 0.5f
-            val boltFeedTime = raw.getAsJsonPrimitive("bolt_feed_time")?.asFloat ?: -1f
+            val boltTime = raw.primitiveOrNull("bolt_action_time")?.asFloat
+                ?: raw.primitiveOrNull("bolt_time")?.asFloat ?: 0.5f
+            val boltFeedTime = raw.primitiveOrNull("bolt_feed_time")?.asFloat ?: -1f
 
             val burstObj = raw.safeGetObject("burst_data") ?: raw.safeGetObject("burst")
-            val burstInterval = burstObj?.getAsJsonPrimitive("min_interval")?.asFloat ?: 1.0f
-            val burstCount = burstObj?.getAsJsonPrimitive("count")?.asInt ?: 3
-            val burstBpm = burstObj?.getAsJsonPrimitive("bpm")?.asInt ?: 200
+            val burstInterval = burstObj?.primitiveOrNull("min_interval")?.asFloat ?: 1.0f
+            val burstCount = burstObj?.primitiveOrNull("count")?.asInt ?: 3
+            val burstBpm = burstObj?.primitiveOrNull("bpm")?.asInt ?: 200
             val burstShootIntervalMs = if (burstBpm > 0) 60_000L / burstBpm else 300L
-            val burstContinuousShoot = burstObj?.getAsJsonPrimitive("continuous_shoot")?.asBoolean ?: false
+            val burstContinuousShoot = burstObj?.primitiveOrNull("continuous_shoot")?.asBoolean ?: false
 
-            val fireModes = raw.getAsJsonArray("fire_mode")?.map { it.asString } ?: listOf("semi")
+            val fireModes = raw.arrayOrNull("fire_mode")?.map { it.asString } ?: listOf("semi")
             // fire_mode_adjust：解析 auto/semi/burst 三模式的战斗微调（对齐上游 GunData.fireModeAdjust）
             val fireModeAdjusts: Map<FireMode, TACZGunPropertyResolver.FireModeAdjust> =
                 listOf(FireMode.AUTO, FireMode.SEMI, FireMode.BURST).associateWith { fm ->
@@ -233,31 +245,31 @@ public class GunCombatData private constructor(
                     val adjObj = modeKey?.let { raw.safeGetObject("fire_mode_adjust")?.safeGetObject(it) }
                     if (adjObj == null) TACZGunPropertyResolver.FireModeAdjust()
                     else TACZGunPropertyResolver.FireModeAdjust(
-                        damage = adjObj.getAsJsonPrimitive("damage")?.asFloat ?: 0f,
-                        rpm = adjObj.getAsJsonPrimitive("rpm")?.asInt ?: 0,
-                        ammoSpeed = adjObj.getAsJsonPrimitive("speed")?.asFloat ?: 0f,
-                        armorIgnore = adjObj.getAsJsonPrimitive("armor_ignore")?.asFloat ?: 0f,
-                        headShot = adjObj.getAsJsonPrimitive("head_shot_multiplier")?.asFloat ?: 0f,
-                        knockback = adjObj.getAsJsonPrimitive("knockback")?.asFloat ?: 0f,
-                        aimInaccuracy = adjObj.getAsJsonPrimitive("aim_inaccuracy")?.asFloat ?: 0f,
-                        otherInaccuracy = adjObj.getAsJsonPrimitive("other_inaccuracy")?.asFloat ?: 0f,
+                        damage = adjObj.primitiveOrNull("damage")?.asFloat ?: 0f,
+                        rpm = adjObj.primitiveOrNull("rpm")?.asInt ?: 0,
+                        ammoSpeed = adjObj.primitiveOrNull("speed")?.asFloat ?: 0f,
+                        armorIgnore = adjObj.primitiveOrNull("armor_ignore")?.asFloat ?: 0f,
+                        headShot = adjObj.primitiveOrNull("head_shot_multiplier")?.asFloat ?: 0f,
+                        knockback = adjObj.primitiveOrNull("knockback")?.asFloat ?: 0f,
+                        aimInaccuracy = adjObj.primitiveOrNull("aim_inaccuracy")?.asFloat ?: 0f,
+                        otherInaccuracy = adjObj.primitiveOrNull("other_inaccuracy")?.asFloat ?: 0f,
                     )
                 }
-            val crawlRecoilMultiplier = raw.getAsJsonPrimitive("crawl_recoil_multiplier")?.asFloat ?: 0.5f
+            val crawlRecoilMultiplier = raw.primitiveOrNull("crawl_recoil_multiplier")?.asFloat ?: 0.5f
 
             val heatObj = raw.safeGetObject("heat")
             val hasHeat = heatObj != null
-            val heatMax = heatObj?.getAsJsonPrimitive("max")?.asFloat ?: 100.0f
-            val heatPerShot = heatObj?.getAsJsonPrimitive("per_shot")?.asFloat ?: 3.0f
-            val heatCoolingMultiplier = heatObj?.getAsJsonPrimitive("cooling_multiplier")?.asFloat ?: 1.0f
-            val heatCoolingDelayMs = heatObj?.getAsJsonPrimitive("cooling_delay")?.asLong ?: 1000L
-            val heatOverHeatTimeMs = heatObj?.getAsJsonPrimitive("over_heat_time")?.asLong ?: 3000L
-            val heatMinInaccuracy = heatObj?.getAsJsonPrimitive("min_inaccuracy")?.asFloat ?: 1.0f
-            val heatMaxInaccuracy = heatObj?.getAsJsonPrimitive("max_inaccuracy")?.asFloat ?: 1.0f
-            val heatMinRpmModifier = heatObj?.getAsJsonPrimitive("min_rpm_mod")?.asFloat ?: 1.0f
-            val heatMaxRpmModifier = heatObj?.getAsJsonPrimitive("max_rpm_mod")?.asFloat ?: 1.0f
+            val heatMax = heatObj?.primitiveOrNull("max")?.asFloat ?: 100.0f
+            val heatPerShot = heatObj?.primitiveOrNull("per_shot")?.asFloat ?: 3.0f
+            val heatCoolingMultiplier = heatObj?.primitiveOrNull("cooling_multiplier")?.asFloat ?: 1.0f
+            val heatCoolingDelayMs = heatObj?.primitiveOrNull("cooling_delay")?.asLong ?: 1000L
+            val heatOverHeatTimeMs = heatObj?.primitiveOrNull("over_heat_time")?.asLong ?: 3000L
+            val heatMinInaccuracy = heatObj?.primitiveOrNull("min_inaccuracy")?.asFloat ?: 1.0f
+            val heatMaxInaccuracy = heatObj?.primitiveOrNull("max_inaccuracy")?.asFloat ?: 1.0f
+            val heatMinRpmModifier = heatObj?.primitiveOrNull("min_rpm_mod")?.asFloat ?: 1.0f
+            val heatMaxRpmModifier = heatObj?.primitiveOrNull("max_rpm_mod")?.asFloat ?: 1.0f
 
-            val scriptId = raw.getAsJsonPrimitive("script")?.asString?.takeIf { it.isNotBlank() }?.let(::ResourceLocation)
+            val scriptId = raw.primitiveOrNull("script")?.asString?.takeIf { it.isNotBlank() }?.let(::ResourceLocation)
 
             val scriptParams: Map<String, Any>? = raw.safeGetObject("script_param")?.entrySet()?.associate { (k, v) ->
                 k to when {
@@ -270,20 +282,20 @@ public class GunCombatData private constructor(
 
             val meleeObj = raw.safeGetObject("melee")
             val meleeData = if (meleeObj != null) {
-                val cooldown = meleeObj.getAsJsonPrimitive("cooldown")?.asFloat ?: 0.5f
-                val meleeDistance = meleeObj.getAsJsonPrimitive("distance")?.asFloat ?: 0.0f
+                val cooldown = meleeObj.primitiveOrNull("cooldown")?.asFloat ?: 0.5f
+                val meleeDistance = meleeObj.primitiveOrNull("distance")?.asFloat ?: 0.0f
                 val defaultObj = meleeObj.safeGetObject("default")
                 val defaultData = if (defaultObj != null) {
                     GunDefaultMeleeCombatData(
-                        animationType = defaultObj.getAsJsonPrimitive("animation_type")?.asString ?: "melee_push",
-                        prepTime = defaultObj.getAsJsonPrimitive("prep")?.asFloat
-                            ?: defaultObj.getAsJsonPrimitive("prep_time")?.asFloat
+                        animationType = defaultObj.primitiveOrNull("animation_type")?.asString ?: "melee_push",
+                        prepTime = defaultObj.primitiveOrNull("prep")?.asFloat
+                            ?: defaultObj.primitiveOrNull("prep_time")?.asFloat
                             ?: 0.0f,
-                        cooldown = defaultObj.getAsJsonPrimitive("cooldown")?.asFloat ?: 0.3f,
-                        damage = defaultObj.getAsJsonPrimitive("damage")?.asFloat ?: 1.0f,
-                        distance = defaultObj.getAsJsonPrimitive("distance")?.asFloat ?: 2.0f,
-                        rangeAngle = defaultObj.getAsJsonPrimitive("range_angle")?.asFloat ?: 30.0f,
-                        knockback = defaultObj.getAsJsonPrimitive("knockback")?.asFloat ?: 0.0f,
+                        cooldown = defaultObj.primitiveOrNull("cooldown")?.asFloat ?: 0.3f,
+                        damage = defaultObj.primitiveOrNull("damage")?.asFloat ?: 1.0f,
+                        distance = defaultObj.primitiveOrNull("distance")?.asFloat ?: 2.0f,
+                        rangeAngle = defaultObj.primitiveOrNull("range_angle")?.asFloat ?: 30.0f,
+                        knockback = defaultObj.primitiveOrNull("knockback")?.asFloat ?: 0.0f,
                     )
                 } else null
                 GunMeleeCombatData(cooldown = cooldown, distance = meleeDistance, defaultMeleeData = defaultData)
@@ -291,11 +303,11 @@ public class GunCombatData private constructor(
 
             // movement_speed：枪自身 base/aim/reload 三档移速修正（对齐上游 MoveSpeed，默认 0=无修正）
             val moveSpeedObj = raw.safeGetObject("movement_speed")
-            val moveSpeedBase = moveSpeedObj?.getAsJsonPrimitive("base")?.asFloat ?: 0f
-            val moveSpeedAim = moveSpeedObj?.getAsJsonPrimitive("aim")?.asFloat ?: 0f
-            val moveSpeedReload = moveSpeedObj?.getAsJsonPrimitive("reload")?.asFloat ?: 0f
+            val moveSpeedBase = moveSpeedObj?.primitiveOrNull("base")?.asFloat ?: 0f
+            val moveSpeedAim = moveSpeedObj?.primitiveOrNull("aim")?.asFloat ?: 0f
+            val moveSpeedReload = moveSpeedObj?.primitiveOrNull("reload")?.asFloat ?: 0f
             // hurt_bob_tweak_multiplier：被子弹击中时的视角晃动倍率（默认 0.05）；本轮仅解析留存，渲染链路后补
-            val hurtBobTweakMultiplier = raw.getAsJsonPrimitive("hurt_bob_tweak_multiplier")?.asFloat ?: 0.05f
+            val hurtBobTweakMultiplier = raw.primitiveOrNull("hurt_bob_tweak_multiplier")?.asFloat ?: 0.05f
             // recoil_push：射击后的物理推进四态数据（对齐上游 GunData.recoil_push）
             val recoilPush = raw.safeGetObject("recoil_push")?.let(GunRecoilPushData::fromJson)
 
@@ -303,28 +315,28 @@ public class GunCombatData private constructor(
             val extraDamageObj = bulletObj?.safeGetObject("extra_damage")
             val explosionObj = bulletObj?.safeGetObject("explosion")
             val bulletCombatData = BulletCombatData(
-                damage = bulletObj?.getAsJsonPrimitive("damage")?.asFloat ?: 5.0f,
-                speed = bulletObj?.getAsJsonPrimitive("speed")?.asFloat ?: 5.0f,
-                gravity = bulletObj?.getAsJsonPrimitive("gravity")?.asFloat ?: 0.0f,
-                friction = bulletObj?.getAsJsonPrimitive("friction")?.asFloat ?: 0.01f,
-                pierce = bulletObj?.getAsJsonPrimitive("pierce")?.asInt ?: 1,
-                lifeSecond = bulletObj?.getAsJsonPrimitive("life")?.asFloat ?: 10.0f,
-                bulletAmount = bulletObj?.getAsJsonPrimitive("bullet_amount")?.asInt ?: 1,
-                knockback = bulletObj?.getAsJsonPrimitive("knockback")?.asFloat ?: 0.0f,
-                tracerCountInterval = bulletObj?.getAsJsonPrimitive("tracer_count_interval")?.asInt ?: -1,
-                igniteEntity = bulletObj?.safeGetObject("ignite")?.getAsJsonPrimitive("ignite_entity")?.asBoolean
-                    ?: bulletObj?.getAsJsonPrimitive("ignite_entity")?.asBoolean ?: false,
-                igniteEntityTime = bulletObj?.getAsJsonPrimitive("ignite_entity_time")?.asInt ?: 2,
-                igniteBlock = bulletObj?.safeGetObject("ignite")?.getAsJsonPrimitive("ignite_block")?.asBoolean
-                    ?: bulletObj?.getAsJsonPrimitive("ignite_block")?.asBoolean ?: false,
+                damage = bulletObj?.primitiveOrNull("damage")?.asFloat ?: 5.0f,
+                speed = bulletObj?.primitiveOrNull("speed")?.asFloat ?: 5.0f,
+                gravity = bulletObj?.primitiveOrNull("gravity")?.asFloat ?: 0.0f,
+                friction = bulletObj?.primitiveOrNull("friction")?.asFloat ?: 0.01f,
+                pierce = bulletObj?.primitiveOrNull("pierce")?.asInt ?: 1,
+                lifeSecond = bulletObj?.primitiveOrNull("life")?.asFloat ?: 10.0f,
+                bulletAmount = bulletObj?.primitiveOrNull("bullet_amount")?.asInt ?: 1,
+                knockback = bulletObj?.primitiveOrNull("knockback")?.asFloat ?: 0.0f,
+                tracerCountInterval = bulletObj?.primitiveOrNull("tracer_count_interval")?.asInt ?: -1,
+                igniteEntity = bulletObj?.safeGetObject("ignite")?.primitiveOrNull("ignite_entity")?.asBoolean
+                    ?: bulletObj?.primitiveOrNull("ignite_entity")?.asBoolean ?: false,
+                igniteEntityTime = bulletObj?.primitiveOrNull("ignite_entity_time")?.asInt ?: 2,
+                igniteBlock = bulletObj?.safeGetObject("ignite")?.primitiveOrNull("ignite_block")?.asBoolean
+                    ?: bulletObj?.primitiveOrNull("ignite_block")?.asBoolean ?: false,
                 extraDamageData = extraDamageObj?.let { extra ->
                     BulletExtraDamageData(
-                        armorIgnore = extra.getAsJsonPrimitive("armor_ignore")?.asFloat ?: 0.0f,
-                        headShotMultiplier = extra.getAsJsonPrimitive("head_shot_multiplier")?.asFloat ?: 1.0f,
-                        damageAdjust = extra.getAsJsonArray("damage_adjust")
+                        armorIgnore = extra.primitiveOrNull("armor_ignore")?.asFloat ?: 0.0f,
+                        headShotMultiplier = extra.primitiveOrNull("head_shot_multiplier")?.asFloat ?: 1.0f,
+                        damageAdjust = extra.arrayOrNull("damage_adjust")
                             ?.mapNotNull { element ->
                                 val obj = element.takeIf(JsonElement::isJsonObject)?.asJsonObject ?: return@mapNotNull null
-                                val damage = obj.getAsJsonPrimitive("damage")?.asFloat ?: return@mapNotNull null
+                                val damage = obj.primitiveOrNull("damage")?.asFloat ?: return@mapNotNull null
                                 val distanceElement = obj.get("distance") ?: return@mapNotNull null
                                 val distance = when {
                                     distanceElement.isJsonPrimitive && distanceElement.asJsonPrimitive.isString -> {
@@ -345,12 +357,12 @@ public class GunCombatData private constructor(
                 },
                 explosionData = explosionObj?.let {
                     ExplosionData(
-                        explode = it.getAsJsonPrimitive("explode")?.asBoolean ?: false,
-                        radius = it.getAsJsonPrimitive("radius")?.asFloat ?: 0.0f,
-                        damage = it.getAsJsonPrimitive("damage")?.asFloat ?: 0.0f,
-                        knockback = it.getAsJsonPrimitive("knockback")?.asBoolean ?: false,
-                        destroyBlock = it.getAsJsonPrimitive("destroy_block")?.asBoolean ?: false,
-                        delay = it.getAsJsonPrimitive("delay")?.asFloat ?: 0.0f,
+                        explode = it.primitiveOrNull("explode")?.asBoolean ?: false,
+                        radius = it.primitiveOrNull("radius")?.asFloat ?: 0.0f,
+                        damage = it.primitiveOrNull("damage")?.asFloat ?: 0.0f,
+                        knockback = it.primitiveOrNull("knockback")?.asBoolean ?: false,
+                        destroyBlock = it.primitiveOrNull("destroy_block")?.asBoolean ?: false,
+                        delay = it.primitiveOrNull("delay")?.asFloat ?: 0.0f,
                     )
                 },
             )
@@ -445,12 +457,12 @@ public class AttachmentMeleeCombatData(
             return AttachmentMeleeCombatData(
                 // 默认值对齐上游 attachment/MeleeData：prep=0.1、distance=1、range_angle=30、
                 // cooldown=0、damage=0、knockback=0
-                prepTime = melee.getAsJsonPrimitive("prep")?.asFloat ?: 0.1f,
-                cooldown = melee.getAsJsonPrimitive("cooldown")?.asFloat ?: 0.0f,
-                damage = melee.getAsJsonPrimitive("damage")?.asFloat ?: 0.0f,
-                distance = melee.getAsJsonPrimitive("distance")?.asFloat ?: 1.0f,
-                rangeAngle = melee.getAsJsonPrimitive("range_angle")?.asFloat ?: 30.0f,
-                knockback = melee.getAsJsonPrimitive("knockback")?.asFloat ?: 0.0f,
+                prepTime = melee.primitiveOrNull("prep")?.asFloat ?: 0.1f,
+                cooldown = melee.primitiveOrNull("cooldown")?.asFloat ?: 0.0f,
+                damage = melee.primitiveOrNull("damage")?.asFloat ?: 0.0f,
+                distance = melee.primitiveOrNull("distance")?.asFloat ?: 1.0f,
+                rangeAngle = melee.primitiveOrNull("range_angle")?.asFloat ?: 30.0f,
+                knockback = melee.primitiveOrNull("knockback")?.asFloat ?: 0.0f,
                 effects = melee.get("effects")
                     ?.takeIf { it.isJsonArray }
                     ?.asJsonArray
@@ -482,18 +494,18 @@ public class MeleeEffectCombatData(
     public companion object {
         internal fun fromRawJson(raw: JsonObject): MeleeEffectCombatData? {
             // 默认包字段是 id；effect 为兼容别名
-            val idText = raw.getAsJsonPrimitive("id")?.asString
-                ?: raw.getAsJsonPrimitive("effect")?.asString
+            val idText = raw.primitiveOrNull("id")?.asString
+                ?: raw.primitiveOrNull("effect")?.asString
             val effectId = idText?.let { runCatching { ResourceLocation(it) }.getOrNull() }
                 ?: return null
             return MeleeEffectCombatData(
                 effectId = effectId,
                 // 默认包字段是 time（秒）；duration 是第三方包兼容别名
-                durationSeconds = raw.getAsJsonPrimitive("time")?.asInt?.toFloat()
-                    ?: raw.getAsJsonPrimitive("duration")?.asFloat
+                durationSeconds = raw.primitiveOrNull("time")?.asInt?.toFloat()
+                    ?: raw.primitiveOrNull("duration")?.asFloat
                     ?: 0f,
-                amplifier = raw.getAsJsonPrimitive("amplifier")?.asInt ?: 0,
-                hideParticles = raw.getAsJsonPrimitive("hide_particles")?.asBoolean ?: false,
+                amplifier = raw.primitiveOrNull("amplifier")?.asInt ?: 0,
+                hideParticles = raw.primitiveOrNull("hide_particles")?.asBoolean ?: false,
             )
         }
     }
