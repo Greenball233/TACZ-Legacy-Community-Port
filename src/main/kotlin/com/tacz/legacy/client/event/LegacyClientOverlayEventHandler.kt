@@ -176,13 +176,9 @@ internal object LegacyClientOverlayEventHandler {
 
     private fun renderGunHud(event: RenderGameOverlayEvent.Post): Unit {
         val mc = Minecraft.getMinecraft()
-        if (!shouldRenderPersistentGunHud(mc)) {
-            return
-        }
+        if (!shouldRenderPersistentGunHud(mc)) return
         val player = mc.player ?: return
-        if (player.isSpectator || !IGun.mainHandHoldGun(player)) {
-            return
-        }
+        if (player.isSpectator || !IGun.mainHandHoldGun(player)) return
         val stack = player.heldItemMainhand
         val iGun = stack.item as? IGun ?: return
         val gunId = iGun.getGunId(stack)

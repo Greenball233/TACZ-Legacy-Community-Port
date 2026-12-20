@@ -28,12 +28,12 @@ internal data class GunHudLayout(
 ) {
     companion object {
         private const val MARGIN = 6
-        private const val PAD = 7
-        private const val CARD_W = 128
-        private const val CARD_H = 52
-        private const val MODEL_AREA_W = 52
-        private const val MODEL_AREA_H = 30
-        const val SLOT_SIZE = 14
+        private const val PAD = 6
+        private const val CARD_W = 116
+        private const val CARD_H = 46
+        private const val MODEL_AREA_W = 46
+        private const val MODEL_AREA_H = 26
+        const val SLOT_SIZE = 12
         private const val SLOT_GAP = 2
 
         fun measure(width: Int, height: Int, currentText: String, font: FontRenderer): GunHudLayout {

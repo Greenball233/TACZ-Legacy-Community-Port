@@ -54,7 +54,7 @@ internal class SettingsScreen : GuiScreen() {
 
     private fun rebuildButtons() {
         buttonList.clear()
-        val entries = visibleEntries()
+        val entries = visibleList()
         val sideTop = top + 24
 
         categories.forEachIndexed { index, category ->
@@ -79,8 +79,12 @@ internal class SettingsScreen : GuiScreen() {
         }
     }
 
-    private fun visibleEntries(): List<ConfigEntry<*>> =
+    private fun allEntries(): List<ConfigEntry<*>> =
         ClientConfigRegistry.byCategory(selectedCategory)
+
+    /** 当前分类下经滚动偏移后可见的条目；按钮行号与本列表行号一一对应。 */
+    private fun visibleList(): List<ConfigEntry<*>> =
+        allEntries().drop(scrollOffset).take(visibleRows)
 
     override fun actionPerformed(button: GuiButton) {
         if (button.id in categories.indices) {
@@ -90,15 +94,17 @@ internal class SettingsScreen : GuiScreen() {
             return
         }
 
-        val entries = visibleEntries()
         val row = when {
             button.id in 100..199 -> button.id - 100
             button.id in 200..299 -> button.id - 200
             button.id in 300..399 -> button.id - 300
             else -> return
         }
-        if (row < 0 || row >= entries.size) return
-        val entry = entries[row]
+        if (row < 0) return
+        val realIndex = scrollOffset + row
+        val all = allEntries()
+        if (realIndex !in all.indices) return
+        val entry = all[realIndex]
         val dir = when {
             button.id in 200..299 -> -1
             button.id in 300..399 -> 1
@@ -123,8 +129,7 @@ internal class SettingsScreen : GuiScreen() {
         // 仅在右侧条目区滚动；左侧分组区不参与列表滚动。
         if (mouseX < left + 88 || mouseX > left + panelW - 8 || mouseY < top + 24 || mouseY > top + panelH - 8) return
 
-        val entries = visibleEntries()
-        val maxOffset = (entries.size - visibleRows).coerceAtLeast(0)
+        val maxOffset = (allEntries().size - visibleRows).coerceAtLeast(0)
         val delta = if (wheel > 0) -1 else 1
         scrollOffset = (scrollOffset + delta).coerceIn(0, maxOffset)
         rebuildButtons()
@@ -194,7 +199,7 @@ internal class SettingsScreen : GuiScreen() {
             fontRenderer.drawString(I18n.format(category.translationKey), l + 12, y + 6, color)
         }
 
-        visibleEntries().drop(scrollOffset).forEachIndexed { row, entry ->
+        visibleList().forEachIndexed { row, entry ->
             val y = t + 24 + row * rowH
             drawEntryLabel(entry, y)
             drawEntryControl(entry, row, y)

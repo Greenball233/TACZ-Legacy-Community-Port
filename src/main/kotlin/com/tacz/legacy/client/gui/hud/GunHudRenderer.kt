@@ -37,7 +37,7 @@ internal object GunHudRenderer {
     private var heatScale: Float = 0.75f
 
     // HUD 枪模 3D 预览参数：模型顶点已 /16 归一，可见边长 ≈ scale 像素；真机目测微调。
-    private const val GUN_PREVIEW_SCALE: Float = 8.0f
+    private const val GUN_PREVIEW_SCALE: Float = 6.5f
     private const val GUN_PREVIEW_YAW: Float = -26.0f
     private const val GUN_PREVIEW_PITCH: Float = 10.0f
 
@@ -52,10 +52,10 @@ internal object GunHudRenderer {
         val ammoText = snapshot.currentAmmoText
         val ammoW = TACZAsciiFontHelper.getStringWidth(font, ammoText)
         GlStateManager.pushMatrix()
-        GlStateManager.scale(1.5f, 1.5f, 1f)
+        GlStateManager.scale(1.35f, 1.35f, 1f)
         TACZAsciiFontHelper.drawString(
             font, ammoText,
-            (layout.ammoX - ammoW * 1.5f) / 1.5f, (layout.ammoY / 1.5f).toFloat(),
+            (layout.ammoX - ammoW * 1.35f) / 1.35f, (layout.ammoY / 1.35f).toFloat(),
             snapshot.ammoCountColor, false,
         )
         GlStateManager.popMatrix()
@@ -64,12 +64,12 @@ internal object GunHudRenderer {
         val reserveText = snapshot.reserveText
         val reserveW = TACZAsciiFontHelper.getStringWidth(font, reserveText)
         GlStateManager.pushMatrix()
-        GlStateManager.scale(0.8f, 0.8f, 1f)
+        GlStateManager.scale(0.75f, 0.75f, 1f)
         TACZAsciiFontHelper.drawString(
             font,
             reserveText,
-            (layout.reserveX - reserveW * 0.8f) / 0.8f,
-            (layout.reserveY / 0.8f).toFloat(),
+            (layout.reserveX - reserveW * 0.75f) / 0.75f,
+            (layout.reserveY / 0.75f).toFloat(),
             snapshot.reserveColor, false,
         )
         GlStateManager.popMatrix()
@@ -96,8 +96,8 @@ internal object GunHudRenderer {
                 } else {
                     GlStateManager.color(1f, 1f, 1f, 1f)
                 }
-                val iconW = 39
-                val iconH = 13
+                val iconW = 34
+                val iconH = 11
                 val iconX = (layout.modelCenterX - iconW / 2.0f).toInt()
                 val iconY = (layout.modelCenterY - iconH / 2.0f).toInt()
                 Gui.drawModalRectWithCustomSizedTexture(iconX, iconY, 0f, 0f, iconW, iconH, iconW.toFloat(), iconH.toFloat())
@@ -150,10 +150,15 @@ internal object GunHudRenderer {
             drawSlotFrame(x, y, size, slot.allowed)
 
             if (!slot.installed.isEmpty) {
-                // 16px 槽内用 2D 物品图标：低配流畅且图标清晰；3D 小模型在小格内细节有限、开销更高。
+                // 槽内用 2D 物品图标：低配流畅且图标清晰；原版物品按 16px 绘制，这里缩放到槽位尺寸。
+                val iconScale = size / 16f
+                GlStateManager.pushMatrix()
+                GlStateManager.translate(x.toFloat(), y.toFloat(), 0f)
+                GlStateManager.scale(iconScale, iconScale, 1f)
                 RenderHelper.enableGUIStandardItemLighting()
-                mc.renderItem.renderItemAndEffectIntoGUI(slot.installed, x, y)
+                mc.renderItem.renderItemAndEffectIntoGUI(slot.installed, 0, 0)
                 RenderHelper.disableStandardItemLighting()
+                GlStateManager.popMatrix()
             } else {
                 drawTypeIcon(mc, x, y, size, slot.type, slot.allowed)
             }

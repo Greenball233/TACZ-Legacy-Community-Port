@@ -145,3 +145,4 @@ TACZ-Legacy 由单人课余维护，没有团队和资助。模组本体永久�
 - **[zsjs110110-cpu (真·转瞬即逝)](https://github.com/zsjs110110-cpu)**：独立完成 PlayerAnimator 1.12.2 的反向移植（MIT 协议），为本模组提供了关键的底层第三人称骨骼动画支持
 - **[aefawgawga](https://github.com/aefawgawga)**：多次反馈第三人称问题，为第三人称动画打下基础
 - **[Greenball233](https://github.com/Greenball233)**：贡献了枪匠台材料 `partial_nbt` 子集匹配与组合 ingredient（`AnyIngredient`）实现，已并入本仓库
+- **[羽毛球awa](https://center.mcmod.cn/88373/)**：反馈了瞄具 ocular 部件渲染异常、多部件实体无敌帧、弹速异常、配方 NBT 兼容与交互按键无效等问题，协助定位了 EMX 枪包的多项适配缺陷
