@@ -63,8 +63,13 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
     private static final String OCULAR_NODE = "ocular";
     private static final String OCULAR_SCOPE_NODE = "ocular_scope";
     private static final String OCULAR_SIGHT_NODE = "ocular_sight";
+    private static final String OCULAR_ILLUMINATED_NODE = "ocular_illuminated";
     private static final Pattern LASER_BEAM_PATTERN = Pattern.compile("^laser_beam(_(\\d+))?$");
-    private static final Pattern OCULAR_PATTERN = Pattern.compile("^(" + OCULAR_NODE + "|" + OCULAR_SIGHT_NODE + "|" + OCULAR_SCOPE_NODE + ")(_(\\d+))?$");
+    // 兼容单数/复数（ocular、oculars）、sight/scope 变体与 illuminated 节点；分组编号保持不变：
+    // group(1) 节点名候选，group(3) 可选数字后缀。ocular_ring/division 不在白名单内。
+    private static final Pattern OCULAR_PATTERN = Pattern.compile(
+        "^(" + OCULAR_NODE + "s?|" + OCULAR_SIGHT_NODE + "|" + OCULAR_SCOPE_NODE + "|" + OCULAR_ILLUMINATED_NODE + ")(_(\\d+))?$"
+    );
     private static final FloatBuffer MODEL_VIEW_BUFFER = BufferUtils.createFloatBuffer(16);
     private static final FloatBuffer DEPTH_RANGE_BUFFER = BufferUtils.createFloatBuffer(16);
     private static final Set<String> LOGGED_FOCUSED_SMOKE_OPTIC_KEYS = new HashSet<>();
