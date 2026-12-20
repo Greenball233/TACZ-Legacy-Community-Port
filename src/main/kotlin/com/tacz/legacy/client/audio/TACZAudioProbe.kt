@@ -42,7 +42,7 @@ internal object TACZAudioProbe {
         soundId: ResourceLocation,
         references: Set<TACZAudioReference>,
     ): TACZAudioAssetDescriptor {
-        val candidates = candidateAssetLocations(soundId)
+        val candidates = candidateAssetLocations(soundId, collectPackNamespaces(packSources))
         val located = candidates.asSequence()
             .mapNotNull { candidate -> locateAsset(packSources, candidate) }
             .firstOrNull()
@@ -77,23 +77,63 @@ internal object TACZAudioProbe {
         )
     }
 
-    private fun candidateAssetLocations(soundId: ResourceLocation): List<ResourceLocation> {
+    private fun candidateAssetLocations(soundId: ResourceLocation, crossNamespaces: Set<String>): List<ResourceLocation> {
         val candidates = LinkedHashSet<ResourceLocation>()
         val path = soundId.path.trimStart('/')
+        // 裸名（未带 `ns:` 前缀）被 ResourceLocation 默认解析成 minecraft namespace，
+        // 此时在已加载各枪包 namespace 下兜底查找同名音源，避免第三方包分段音效被误判 MISSING。
+        val bareNamespace = soundId.namespace == "minecraft"
 
-        fun add(pathCandidate: String) {
-            candidates.add(ResourceLocation(soundId.namespace, pathCandidate.trimStart('/')))
+        fun add(ns: String, pathCandidate: String) {
+            candidates.add(ResourceLocation(ns, pathCandidate.trimStart('/')))
+        }
+
+        fun addAcross(rel: String) {
+            add(soundId.namespace, rel)
+            if (bareNamespace) {
+                crossNamespaces.forEach { add(it, rel) }
+            }
         }
 
         when {
-            path.lowercase(Locale.ROOT).endsWith(".ogg") -> add(path)
-            path.startsWith("tacz_sounds/") || path.startsWith("sounds/") -> add("$path.ogg")
+            path.lowercase(Locale.ROOT).endsWith(".ogg") -> addAcross(path)
+            path.startsWith("tacz_sounds/") || path.startsWith("sounds/") -> addAcross("$path.ogg")
             else -> {
-                add("tacz_sounds/$path.ogg")
-                add("sounds/$path.ogg")
+                addAcross("tacz_sounds/$path.ogg")
+                addAcross("sounds/$path.ogg")
             }
         }
         return candidates.toList()
+    }
+
+    private fun collectPackNamespaces(packSources: List<File>): Set<String> {
+        val namespaces = LinkedHashSet<String>()
+        for (packSource in packSources) {
+            if (!packSource.exists()) continue
+            if (packSource.isDirectory) {
+                val assetsDir = packSource.toPath().resolve("assets")
+                if (Files.isDirectory(assetsDir)) {
+                    runCatching {
+                        Files.list(assetsDir).use { dirs ->
+                            dirs.filter(Files::isDirectory).forEach { namespaces.add(it.fileName.toString()) }
+                        }
+                    }
+                }
+            } else if (packSource.isFile && packSource.name.lowercase(Locale.ROOT).endsWith(".zip")) {
+                runCatching {
+                    ZipFile(packSource).use { zip ->
+                        zip.entries().asSequence().forEach { entry ->
+                            val parts = entry.name.split("/")
+                            if (parts.size >= 3 && parts[0] == "assets") {
+                                namespaces.add(parts[1])
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        namespaces.remove("minecraft")
+        return namespaces
     }
 
     private fun locateAsset(packSources: List<File>, assetLocation: ResourceLocation): LocatedAudioAsset? {
