@@ -246,17 +246,21 @@ public class LivingEntityShoot(
                 )
             }
 
-            // fire_mode_adjust.speed 先叠到基础弹速，配件 ammo_speed 再 eval 覆盖（含最小值下限）。
-            val processedSpeedBase = (bulletData.getProcessedSpeed() + (fireModeAdjust?.ammoSpeed ?: 0f))
-                .coerceAtLeast(0.1f)
-            val processedSpeed = if (attachmentModifiers.ammoSpeed.isNotEmpty()) {
+            // 弹速在 m/s 量纲聚合：基础 speed + fire_mode 差值同口径相加，配件 ammo_speed 在 m/s 层 eval，
+            // 最后才乘全局倍率并 /20 转 tick 速度（对齐上游 shootOnce；先 /20 再 eval 会让 addend 类配件差 20 倍）。
+            val ammoSpeedBase = bulletData.speed + (fireModeAdjust?.ammoSpeed ?: 0f)
+            val modifiedSpeedPerSecond = if (attachmentModifiers.ammoSpeed.isNotEmpty()) {
                 TACZAttachmentModifierRegistry.evalNumeric(
                     attachmentModifiers.ammoSpeed,
-                    processedSpeedBase.toDouble(),
-                ).toFloat().coerceAtLeast(0.1f)
+                    ammoSpeedBase.toDouble(),
+                ).toFloat()
             } else {
-                processedSpeedBase
+                ammoSpeedBase
             }
+            val processedSpeed = BulletCombatData.toProcessedSpeed(
+                modifiedSpeedPerSecond,
+                LegacyConfigManager.common.globalBulletSpeedModifier.toFloat(),
+            )
             // 配件 ignite：用装配的点燃配件 modifier 覆盖枪械基础点燃属性
             val ignition = TACZAttachmentModifierRegistry.evalIgnite(
                 collectAttachmentIds(gunItem, iGun).mapNotNull { attachmentId ->

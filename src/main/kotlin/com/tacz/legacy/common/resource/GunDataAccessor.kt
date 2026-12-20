@@ -581,6 +581,17 @@ public class BulletCombatData(
 
     /** 计算子弹生存 tick 数 */
     public fun getLifeTicks(): Int = (lifeSecond * 20).toInt().coerceAtLeast(1)
+
+    public companion object {
+        /**
+         * m/s 概念值 → 每 tick 飞行速度：先乘全局弹速倍率，再 /20，下限 0.1。
+         * 对齐上游 `shootOnce`：speed（已叠加 fire_mode 差值并 eval 配件 modifier，m/s）
+         * 先乘 `GLOBAL_BULLET_SPEED_MODIFIER`，再除以 20。
+         */
+        @JvmStatic
+        public fun toProcessedSpeed(speedPerSecond: Float, globalSpeedMultiplier: Float): Float =
+            (speedPerSecond * globalSpeedMultiplier / 20.0f).coerceAtLeast(0.1f)
+    }
 }
 
 /**

@@ -9,6 +9,7 @@ import com.tacz.legacy.api.item.gun.FireMode
 import com.tacz.legacy.api.util.LuaEntityAccessor
 import com.tacz.legacy.api.util.LuaNbtAccessor
 import com.tacz.legacy.common.application.refit.LegacyGunRefitRuntime
+import com.tacz.legacy.common.config.LegacyConfigManager
 import com.tacz.legacy.common.entity.EntityKineticBullet
 import com.tacz.legacy.common.item.ModernKineticGunItem
 import com.tacz.legacy.common.network.TACZNetworkHandler
@@ -151,16 +152,20 @@ internal class TACZGunScriptAPI {
                 )
             }
 
-            // 弹速聚合对齐普通路径（LivingEntityShoot）：fire_mode.speed 先叠基础值，配件 ammo_speed 再 eval 覆盖。
+            // 弹速聚合对齐普通路径（LivingEntityShoot）：m/s 量纲相加 → 配件 ammo_speed 在 m/s 层 eval → 乘全局倍率 /20。
             val fireModeAdjust = data.fireModeAdjusts[fireMode]
-            val speedBase = (bulletData.getProcessedSpeed() + (fireModeAdjust?.ammoSpeed ?: 0f)).coerceAtLeast(0.1f)
-            val processedSpeed = if (attachmentModifiers.ammoSpeed.isNotEmpty()) {
+            val ammoSpeedBase = bulletData.speed + (fireModeAdjust?.ammoSpeed ?: 0f)
+            val modifiedSpeedPerSecond = if (attachmentModifiers.ammoSpeed.isNotEmpty()) {
                 TACZAttachmentModifierRegistry.evalNumeric(
-                    attachmentModifiers.ammoSpeed, speedBase.toDouble(),
-                ).toFloat().coerceAtLeast(0.1f)
+                    attachmentModifiers.ammoSpeed, ammoSpeedBase.toDouble(),
+                ).toFloat()
             } else {
-                speedBase
+                ammoSpeedBase
             }
+            val processedSpeed = BulletCombatData.toProcessedSpeed(
+                modifiedSpeedPerSecond,
+                LegacyConfigManager.common.globalBulletSpeedModifier.toFloat(),
+            )
             val bulletAmount = TACZBulletSpreadResolver.resolveBulletAmount(itemStack, gun, data)
             val pitchVal = pitchSupplier?.get() ?: shooter.rotationPitch
             val yawVal = yawSupplier?.get() ?: shooter.rotationYaw
