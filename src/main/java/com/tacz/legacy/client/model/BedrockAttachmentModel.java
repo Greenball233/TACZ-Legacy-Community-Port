@@ -59,6 +59,8 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
     private static final String SCOPE_VIEW_NODE = "scope_view";
     private static final String SCOPE_BODY_NODE = "scope_body";
     private static final String OCULAR_RING_NODE = "ocular_ring";
+    // 第三方包连写写法（无下划线），作为 ocular_ring 的回退别名，识别为同一镜筒环骨。
+    private static final String OCULAR_RING_NODE_CONCAT = "ocularring";
     private static final String DIVISION_NODE = "division";
     private static final String OCULAR_NODE = "ocular";
     private static final String OCULAR_SCOPE_NODE = "ocular_scope";
@@ -204,7 +206,11 @@ public class BedrockAttachmentModel extends BedrockAnimatedModel {
         }
 
         scopeBodyPath = getPath(modelMap.get(SCOPE_BODY_NODE));
-        ocularRingPath = getPath(modelMap.get(OCULAR_RING_NODE));
+        ModelRendererWrapper ringWrapper = modelMap.get(OCULAR_RING_NODE);
+        if (ringWrapper == null) {
+            ringWrapper = modelMap.get(OCULAR_RING_NODE_CONCAT);
+        }
+        ocularRingPath = getPath(ringWrapper);
     }
 
     private void hideIndexedNodes(String baseNodeName) {
