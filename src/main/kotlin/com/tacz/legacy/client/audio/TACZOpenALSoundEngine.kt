@@ -45,7 +45,21 @@ internal object TACZOpenALSoundEngine {
         val bitsPerSample: Int,
     )
 
+    /** 待按需解码的音源清单：soundId -> 定位信息。reload 阶段只登记，不解码。 */
+    private data class PendingAsset(
+        val packSources: List<File>,
+        val assetLocation: ResourceLocation,
+    )
+
+    /** 已上传到 OpenAL 的 buffer 缓存：soundId -> bufferId。 */
     private val soundBuffers = ConcurrentHashMap<ResourceLocation, Int>()
+
+    /** 已登记但尚未解码/上传的音源。 */
+    private val pendingAssets = ConcurrentHashMap<ResourceLocation, PendingAsset>()
+
+    /** 解码或上传失败的音源；本会话内跳过重试，避免重复解码刷日志/耗 CPU。 */
+    private val failedAssets = ConcurrentHashMap.newKeySet<ResourceLocation>()
+
     private val activeSources = CopyOnWriteArrayList<Int>()
 
     @Volatile
@@ -61,6 +75,9 @@ internal object TACZOpenALSoundEngine {
     /** 已记录过 buffer 缺失的音效，避免同一声源在日志里刷屏。 */
     private val reportedMissingBuffers = ConcurrentHashMap.newKeySet<ResourceLocation>()
 
+    /** 串行化单条解码 + 上传，避免同一音源被重复解码（播放主线程串行，这里仅作双保险）。 */
+    private val ensureLock = Any()
+
     private const val SOURCE_FAIL_STREAK_THRESHOLD: Int = 3
 
     @JvmStatic
@@ -68,7 +85,11 @@ internal object TACZOpenALSoundEngine {
         clear()
         val descriptors = manifest.entries.values
             .asSequence()
-            .filter { descriptor -> descriptor.exists && descriptor.assetLocation != null }
+            .filter { descriptor ->
+                descriptor.exists &&
+                    descriptor.assetLocation != null &&
+                    descriptor.probeStatus.dedicatedCompatible
+            }
             .toList()
 
         if (descriptors.isEmpty()) {
@@ -76,13 +97,26 @@ internal object TACZOpenALSoundEngine {
             return
         }
 
+        val sources = ArrayList(packSources)
+        descriptors.forEach { descriptor ->
+            pendingAssets[descriptor.soundId] = PendingAsset(sources, descriptor.assetLocation!!)
+        }
+
         if (!isOpenAlAvailable()) {
-            deferredReload = ReloadRequest(ArrayList(packSources), descriptors)
-            TACZLegacy.logger.info(MARKER, "OpenAL not ready; queued deferred gun-pack audio preload (count={})", descriptors.size)
+            deferredReload = ReloadRequest(sources, descriptors)
+            TACZLegacy.logger.info(
+                MARKER,
+                "OpenAL not ready; gun-pack audio registered for on-demand decode (count={})",
+                descriptors.size,
+            )
             return
         }
 
-        executeReload(packSources, descriptors)
+        TACZLegacy.logger.info(
+            MARKER,
+            "OpenAL direct audio active on-demand: registered={} (buffers decode on first use)",
+            descriptors.size,
+        )
     }
 
     @JvmStatic
@@ -95,6 +129,8 @@ internal object TACZOpenALSoundEngine {
             }
         }
         soundBuffers.clear()
+        pendingAssets.clear()
+        failedAssets.clear()
         reportedMissingBuffers.clear()
     }
 
@@ -119,17 +155,14 @@ internal object TACZOpenALSoundEngine {
         if (!isOpenAlAvailable()) {
             return null
         }
-        val bufferId = soundBuffers[soundId] ?: run {
-            if (reportedMissingBuffers.add(soundId)) {
-                TACZLegacy.logger.warn(MARKER, "Direct OpenAL has no decoded buffer for {} (missing/blocked in manifest)", soundId)
-            }
+        val bufferId = soundBuffers[soundId] ?: ensureBuffer(soundId)
+        if (bufferId == null) {
             return null
         }
         cleanupFinishedSources()
         trimOldestSourceIfNeeded()
 
-        // ������Դͨ����OpenAL ͨ���ľ�ʱ alGenSources ��ʧ�ܣ�
-        // �����������Ѳ���/���ϵ���Դ�����ԣ�ȷ����ǰǹ��һ�����졣
+        // 部分设备通道数紧张，alGenSources 偶发失败；清理/丢弃旧声源后再试一次，确保之前的声源被释放。
         val sourceId = allocateSourceGuaranteed()
         if (sourceId == 0) {
             TACZLegacy.logger.warn(MARKER, "OpenAL source allocation failed after cleanup for {}", soundId)
@@ -175,6 +208,51 @@ internal object TACZOpenALSoundEngine {
             sourceFailStreak = 0
         }
         return handle
+    }
+
+    /**
+     * 按需解码并上传单条音源。解码/上传失败记入 [failedAssets]，本会话内不再重试。
+     * 单条音源损坏不触发全局后端降级；全局降级仍由声源分配失败连续计数触发。
+     */
+    private fun ensureBuffer(soundId: ResourceLocation): Int? {
+        if (failedAssets.contains(soundId)) {
+            return null
+        }
+        val pending = pendingAssets[soundId] ?: run {
+            if (reportedMissingBuffers.add(soundId)) {
+                TACZLegacy.logger.warn(MARKER, "Direct OpenAL has no registered asset for {} (missing/blocked in manifest)", soundId)
+            }
+            return null
+        }
+
+        synchronized(ensureLock) {
+            soundBuffers[soundId]?.let { return it }
+            if (failedAssets.contains(soundId)) {
+                return null
+            }
+
+            val pcm = runCatching {
+                GunPackAssetLocator.openResource(pending.packSources, pending.assetLocation)?.use(::decodeOggToPcm)
+            }.getOrNull()
+            if (pcm == null) {
+                failedAssets.add(soundId)
+                TACZLegacy.logger.warn(MARKER, "Direct OpenAL decode failed for {}", soundId)
+                return null
+            }
+
+            val bufferId = createOpenAlBuffer(pcm)
+            if (bufferId == null) {
+                failedAssets.add(soundId)
+                TACZLegacy.logger.warn(MARKER, "Direct OpenAL buffer upload failed for {}", soundId)
+                // 解码已成功、上传失败属 AL 环境问题，计入连续失败以触发后端降级；音源解码失败不升级。
+                registerSourceFailure()
+                return null
+            }
+
+            soundBuffers[soundId] = bufferId
+            pendingAssets.remove(soundId)
+            return bufferId
+        }
     }
 
     private fun registerSourceFailure() {
@@ -318,51 +396,11 @@ internal object TACZOpenALSoundEngine {
             return
         }
         deferredReload = null
-        TACZLegacy.logger.info(MARKER, "OpenAL context now ready; flushing deferred gun-pack audio preload (count={})", request.descriptors.size)
-        executeReload(request.packSources, request.descriptors)
-    }
-
-    private fun executeReload(packSources: List<File>, descriptors: List<TACZAudioAssetDescriptor>) {
-        var loaded = 0
-        var decodeFailed = 0
-        var alBufferFailed = 0
-        descriptors.forEach { descriptor ->
-            val soundId = descriptor.soundId
-            val assetLocation = descriptor.assetLocation ?: return@forEach
-            if (soundBuffers.containsKey(soundId)) {
-                return@forEach
-            }
-            val pcm = runCatching {
-                GunPackAssetLocator.openResource(packSources, assetLocation)?.use(::decodeOggToPcm)
-            }.getOrNull()
-            if (pcm == null) {
-                decodeFailed += 1
-                return@forEach
-            }
-            val bufferId = createOpenAlBuffer(pcm)
-            if (bufferId == null) {
-                alBufferFailed += 1
-                return@forEach
-            }
-            soundBuffers[soundId] = bufferId
-            loaded += 1
-        }
-        val failed = decodeFailed + alBufferFailed
         TACZLegacy.logger.info(
             MARKER,
-            "OpenAL direct audio ready: loaded={} failed={} (decode={}, al-buffer={}) totalBuffers={}",
-            loaded,
-            failed,
-            decodeFailed,
-            alBufferFailed,
-            soundBuffers.size,
+            "OpenAL context now ready; on-demand gun-pack audio active (count={})",
+            request.descriptors.size,
         )
-        // 直连一个 buffer 都没灌进去（解码全失败或 OpenAL 缓冲全失败）：判定直连后端在本环境不可用，交由运行时降级。
-        if (loaded == 0) {
-            TACZAudioRuntime.markDirectBackendFailed(
-                if (alBufferFailed > 0) "all-openal-buffers-failed" else "all-audio-decode-failed",
-            )
-        }
     }
 
     private fun createOpenAlBuffer(pcm: PcmData): Int? {
@@ -397,9 +435,8 @@ internal object TACZOpenALSoundEngine {
     }
 
     /**
-     * ����һ�� OpenAL ��Դͨ��������豸ͨ���ľ���alGenSources ��������
-     * ���ǿ���ͷ��Լ�������������Դ�����ԣ�ֱ���ɹ���ȷʵ��Դ���ͷš�
-     * ��֤��ǰ����Ҫ��ǹ�����Ȼ��ͨ���������Ǳ���Ĭ������
+     * 部分设备通道数紧张，alGenSources 偶发失败；强制丢弃最旧的在用声源后重试一次，
+     * 直到成功为止。若没有在用声源被释放，则再给一次最后的尝试机会。
      */
     private fun allocateSourceGuaranteed(): Int {
         while (true) {
@@ -409,14 +446,14 @@ internal object TACZOpenALSoundEngine {
                 return sourceId
             }
             if (sourceId != 0) {
-                // ���������᷵�ط� 0 ��ͬʱ���ô����־�����ﶵ�׷�Դй©
+                // 分配失败时可能返回了 0 同时占用了残留声源，清理掉。
                 runCatching { AL10.alDeleteSources(sourceId) }
             }
-            // ������Ѳ��������Դ����ǿ���ͷ����ϵ�һ��
+            // 没有在用声源可丢弃，先清理已结束通道再试一次。
             cleanupFinishedSources()
             val oldest = activeSources.firstOrNull()
             if (oldest == null) {
-                // ��û���Լ�������Դ���ͷţ������һ�γ���
+                // 没有在用声源可丢弃，再给一次最后的尝试机会。
                 AL10.alGetError()
                 val lastChance = AL10.alGenSources()
                 return if (AL10.alGetError() == AL10.AL_NO_ERROR) lastChance else 0
