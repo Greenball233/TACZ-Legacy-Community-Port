@@ -8,6 +8,7 @@ import com.tacz.legacy.api.DefaultAssets
 import com.tacz.legacy.client.foundation.TACZAsciiFontHelper
 import com.tacz.legacy.common.config.LegacyConfigManager
 import com.tacz.legacy.common.item.LegacyBlockItem
+import com.tacz.legacy.common.resource.TACZGunPackPresentation
 import com.tacz.legacy.common.resource.TACZGunPackRuntimeRegistry
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiButton
@@ -43,9 +44,9 @@ import javax.annotation.Nullable
 public object LegacyCreativePackSidebar {
 
     internal const val VISIBLE_PACKS = 3
-    internal const val TAB_HEIGHT = 26
-    internal const val TAB_SPACING = 29
-    internal const val TAB_WIDTH = 76
+    internal const val TAB_HEIGHT = 24
+    internal const val TAB_SPACING = 27
+    internal const val TAB_WIDTH = 62
     internal const val TAB_ICON_SIZE = 16
     internal const val TACZ_TAB_PREFIX = "tacz."   // 1.12.2 CreativeTabs label 原样（"tacz.other"），无 vanilla 翻译键 tab. 前缀
 
@@ -243,10 +244,15 @@ internal class LegacyCreativePackFilters(private val screen: GuiContainerCreativ
         val packInfos = snapshot.packInfos
         LegacyCreativePackSidebar.groupItems(source).forEach { (namespace, items) ->
             val info = packInfos[namespace]
-            val name = if (info == null || info.name.isBlank() || info.name == "custom.tacz.error.no_name") {
+            val rawName = info?.name
+            // 包名走本地枪包语言表（与枪/配件名同一套 translations 链路），不走 vanilla I18n；
+            // vanilla 语言表不收录第三方包 lang，直接 format 会把 pack.tacz.xxx 裸键露出来。
+            val name = if (info == null || rawName == null || rawName.isBlank() || rawName == "custom.tacz.error.no_name") {
                 namespace
             } else {
-                resolveName(info.name)
+                TACZGunPackPresentation.localizedPackName(
+                    snapshot, ResourceLocation(namespace, namespace), fallback = namespace,
+                ) ?: namespace
             }
             var logo: ResourceLocation? = info?.logoResource(namespace)
             if (logo != null && !resourceExists(logo)) {
@@ -422,14 +428,6 @@ internal class LegacyCreativePackFilters(private val screen: GuiContainerCreativ
         GuiScreen.drawRect(left, top, right, bottom, color)
     }
 
-    private fun resolveName(key: String): String {
-        return if (key.startsWith("custom.") || key.startsWith("item.") || key.startsWith("block.") || key.startsWith("gui.")) {
-            i18n(key)
-        } else {
-            key
-        }
-    }
-
     private fun resourceExists(location: ResourceLocation): Boolean {
         return runCatching {
             Minecraft.getMinecraft().resourceManager.getResource(location) != null
@@ -480,7 +478,7 @@ internal class LegacyCreativePackFilters(private val screen: GuiContainerCreativ
             drawRect(x, y + height - 1, x + width, y + height, 0xFF303030.toInt())
 
             val iconX = x + 6
-            val iconY = y + 5
+            val iconY = y + 4
             val logo = option!!.logo
             if (logo != null) {
                 drawLogo(logo, iconX, iconY)
