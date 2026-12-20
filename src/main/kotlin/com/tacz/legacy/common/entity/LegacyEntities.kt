@@ -28,6 +28,7 @@ import io.netty.buffer.ByteBuf
 import net.minecraft.entity.Entity
 import net.minecraft.entity.EntityList
 import net.minecraft.entity.EntityLivingBase
+import net.minecraft.entity.MultiPartEntityPart
 import net.minecraft.entity.item.EntityMinecartEmpty
 import net.minecraft.entity.projectile.EntityThrowable
 import net.minecraft.entity.monster.EntityEnderman
@@ -130,6 +131,20 @@ internal class EntityKineticBullet : EntityThrowable, IEntityAdditionalSpawnData
         val headShotMultiplier: Float,
         val headShot: Boolean,
     )
+
+    /**
+     * 多部件实体（如末影龙本体 + 多个 [MultiPartEntityPart] 子部件）命中拆分：
+     * [hitPart] 为被子弹直接击中的部件，[core] 为其归属的本体。
+     * 对齐上游 MaybeMultipartEntity：无敌帧清理、爆头/击杀/事件/名称判定走本体，
+     * 伤害仍打回部件，由 vanilla 转发到本体。
+     */
+    private data class HitPart(val hitPart: Entity, val core: Entity)
+
+    private fun resolveHitPart(target: Entity): HitPart {
+        val part = target as? MultiPartEntityPart
+        val core = (part?.parent as? Entity) ?: target
+        return HitPart(target, core)
+    }
 
     internal companion object {
         private const val DEFAULT_FORWARD_COMPONENT = 8.0
@@ -516,17 +531,19 @@ internal class EntityKineticBullet : EntityThrowable, IEntityAdditionalSpawnData
         when (result.typeOfHit) {
             RayTraceResult.Type.ENTITY -> {
                 val target = result.entityHit ?: return
-                val hitPos = result.hitVec ?: Vec3d(target.posX, target.posY + target.height * 0.5, target.posZ)
-                val headShot = target is EntityLivingBase && isHeadShot(target, hitPos)
-                if (target != thrower) {
-                    val feedback = applyDirectHitDamage(target, hitPos, headShot)
+                val parts = resolveHitPart(target)
+                val core = parts.core
+                val hitPos = result.hitVec ?: Vec3d(core.posX, core.posY + core.height * 0.5, core.posZ)
+                val headShot = core is EntityLivingBase && isHeadShot(core, hitPos)
+                if (core != thrower) {
+                    val feedback = applyDirectHitDamage(parts, hitPos, headShot)
                     if (hasExplosion) {
                         triggerExplosion(hitPos)
-                        emitHitFeedback(target, feedback)
+                        emitHitFeedback(parts, feedback)
                         setDead()
                         return
                     }
-                    emitHitFeedback(target, feedback)
+                    emitHitFeedback(parts, feedback)
                 }
                 pierce--
                 if (pierce <= 0) setDead()
@@ -873,7 +890,9 @@ internal class EntityKineticBullet : EntityThrowable, IEntityAdditionalSpawnData
         return previous + delta * 0.2f
     }
 
-    private fun applyDirectHitDamage(target: Entity, hitPosition: Vec3d, headShot: Boolean): HitFeedbackResult {
+    private fun applyDirectHitDamage(parts: HitPart, hitPosition: Vec3d, headShot: Boolean): HitFeedbackResult {
+        val target = parts.core
+        val hitPart = parts.hitPart
         val totalDamage = resolveEffectiveDamageAt(hitPosition)
         TACZLegacy.logger.debug(
             "[KnockbackTrace] BULLET direct hit {} dmg={} headshot={} (no-knockback per upstream alignment)",
@@ -883,10 +902,12 @@ internal class EntityKineticBullet : EntityThrowable, IEntityAdditionalSpawnData
             return HitFeedbackResult(false, 0.0f, 1.0f, headShot)
         }
         // 精英层级缓冲：爆头倍率先封顶，再套自研层级减伤（对穿甲段/普通段统一打折）。
+        // 层级判定走本体（子部件非 EntityGunMob，本体才带层级）。
         val effHsMultiplier = GunMobCombatProfile.effectiveHeadShotMultiplier(target, headShotMultiplier)
         val headShotDamage = if (headShot) totalDamage * effHsMultiplier else totalDamage
         val reducedDamage = (headShotDamage * GunMobCombatProfile.damageReduction(target).toFloat()).coerceAtLeast(0.0f)
         val damageSplit = splitDamage(reducedDamage)
+        // 清本体无敌帧：子部件命中时本体 hurtResistantTime 会挡住 vanilla 转发来的伤害（末影龙扫射不掉血的根因）。
         if (target is EntityLivingBase) {
             target.hurtResistantTime = 0
         }
@@ -898,13 +919,13 @@ internal class EntityKineticBullet : EntityThrowable, IEntityAdditionalSpawnData
         val origMotionY = target.motionY
         val origMotionZ = target.motionZ
         if (damageSplit.first > 0.0f) {
-            applied = target.attackEntityFrom(createBulletDamageSource(target, ignoreArmor = false), damageSplit.first) || applied
+            applied = hitPart.attackEntityFrom(createBulletDamageSource(target, ignoreArmor = false), damageSplit.first) || applied
         }
         if (damageSplit.second > 0.0f) {
             if (target is EntityLivingBase) {
                 target.hurtResistantTime = 0
             }
-            applied = target.attackEntityFrom(createBulletDamageSource(target, ignoreArmor = true), damageSplit.second) || applied
+            applied = hitPart.attackEntityFrom(createBulletDamageSource(target, ignoreArmor = true), damageSplit.second) || applied
         }
         target.motionX = origMotionX
         target.motionY = origMotionY
@@ -929,13 +950,14 @@ internal class EntityKineticBullet : EntityThrowable, IEntityAdditionalSpawnData
         return entity.displayName?.formattedText?.takeIf { it.isNotBlank() } ?: entity.name
     }
 
-    private fun emitHitFeedback(target: Entity, feedback: HitFeedbackResult) {
+    private fun emitHitFeedback(parts: HitPart, feedback: HitFeedbackResult) {
         if (world.isRemote) {
             return
         }
         if (!feedback.appliedDamage) {
             return
         }
+        val target = parts.core
         val attacker = thrower as? EntityLivingBase
         if (target is EntityLivingBase && !target.isEntityAlive) {
             val attackerPlayer = attacker as? net.minecraft.entity.player.EntityPlayer
